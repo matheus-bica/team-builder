@@ -1,0 +1,92 @@
+// Tries a release on a real Windows: installer, addon, taskbar, update and uninstaller. Runs on GitHub, see .github/workflows/windows.yml.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const dir = path.join(process.env.LOCALAPPDATA, 'Programs', 'Team Builder'), exe = path.join(dir, 'Team Builder.exe'), data = path.join(process.env.RUNNER_TEMP, 'data');
+const app = path.join(dir, 'resources', 'app'), wow = 'C:\\Program Files (x86)\\World of Warcraft\\_retail_';
+const wait = (ms) => new Promise((done) => setTimeout(done, ms)), ok = (text) => console.log(`OK  ${text}`);
+const stop = () => { try { execFileSync('taskkill', ['/F', '/T', '/IM', 'Team Builder.exe'], { stdio: 'ignore' }); } catch { /* not running */ } };
+const start = () => spawn(exe, [`--user-data-dir=${data}`, '--remote-debugging-port=9377'], { detached: true, stdio: 'ignore' }).unref();
+
+async function js(code) {
+  const page = (await (await fetch('http://127.0.0.1:9377/json')).json()).find((t) => t.type === 'page'), socket = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((done, fail) => { socket.onopen = done; socket.onerror = fail; });
+  return new Promise((done) => {
+    socket.onmessage = (m) => { socket.close(); done(JSON.parse(m.data).result?.result?.value); };
+    socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: code, awaitPromise: true, returnByValue: true } }));
+  });
+}
+async function until(what, code, good) {
+  let last;
+  for (let i = 0; i < 60; i++) { last = await js(code).catch((e) => e.message); if (good(last)) return last; await wait(500); }
+  assert.fail(`${what}: ${last}`);
+}
+const VERSION = 'document.querySelector("#version")?.textContent';
+
+// What Windows uses to decide about a taskbar button: a visible window without an owner that is not a tool window.
+const WINDOW = `
+Add-Type @'
+using System; using System.Text; using System.Runtime.InteropServices;
+public class W {
+  delegate bool F(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(F f, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint c);
+  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+  public static string Look() { string r = "none"; EnumWindows((h, l) => { var s = new StringBuilder(99); GetWindowText(h, s, 99);
+    if (s.ToString() == "Team Builder" && IsWindowVisible(h)) r = (GetWindow(h, 4) == IntPtr.Zero && (GetWindowLong(h, -20) & 0x80) == 0 ? "button" : "no button") + (IsIconic(h) ? ", minimized" : ", open"); return true; }, IntPtr.Zero); return r; }
+}
+'@
+[W]::Look()`;
+const look = () => execFileSync('powershell', ['-NoProfile', '-Command', WINDOW], { encoding: 'utf8' }).trim();
+
+execFileSync(process.argv[2], ['/S']);
+for (const file of [exe, path.join(dir, 'Uninstall.exe'), path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Team Builder.lnk')]) assert.ok(fs.existsSync(file), file);
+ok('the installer puts the app and a Start menu shortcut in place');
+
+fs.mkdirSync(wow, { recursive: true });
+start();
+ok(`the app opens: ${await until('open', VERSION, (v) => /^Version/.test(v))}`);
+assert.equal(await js('document.querySelector("#step").textContent'), 'Install addon');
+await js('document.querySelector("#step").click()');
+await wait(1500);
+assert.deepEqual(fs.readdirSync(path.join(wow, 'Interface', 'AddOns', 'TeamBuilder')).sort(), fs.readdirSync(path.join(app, 'addon', 'TeamBuilder')).sort());
+ok('Install addon copies the addon into the WoW folder');
+
+assert.equal(await js('api.saveKey("id", "a secret")'), true);
+assert.ok(!fs.readFileSync(path.join(data, 'settings.json'), 'utf8').includes('a secret'));
+ok('the key is stored encrypted');
+
+assert.equal(look(), 'button, open');
+await js('document.querySelector("#hide").click()');
+await wait(1500);
+assert.equal(look(), 'button, minimized');
+ok('Hide keeps the button in the taskbar');
+execFileSync(exe, [`--user-data-dir=${data}`]); // opening it again shows the running one
+await wait(1500);
+assert.equal(look(), 'button, open');
+ok('opening it again brings the window back');
+
+// An older version finds the published one, replaces itself and the addon, and still has the key.
+stop();
+await wait(1000);
+const about = path.join(app, 'package.json');
+fs.writeFileSync(about, fs.readFileSync(about, 'utf8').replace(/"version": "[^"]+"/, '"version": "0.0.1"'));
+start();
+const found = await until('update', 'document.querySelector("#update")?.textContent', (v) => /^Update to/.test(v));
+await js('document.querySelector("#update").click()').catch(() => {});
+const after = await until('updated', VERSION, (v) => v?.startsWith(`Version ${found.slice(10)},`));
+assert.equal(await js('api.state().then((s) => s.settings.hasKey)'), true);
+ok(`${found} works, and the key is still there: ${after}`);
+
+stop();
+execFileSync(path.join(dir, 'Uninstall.exe'), ['/S']);
+for (let i = 0; i < 40 && fs.existsSync(exe); i++) await wait(500);
+assert.ok(!fs.existsSync(exe));
+assert.ok(fs.existsSync(path.join(data, 'settings.json')));
+ok('the uninstaller removes the app and leaves the settings');
+process.exit();

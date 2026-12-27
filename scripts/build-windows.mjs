@@ -46,4 +46,6 @@ fs.writeFileSync(path.join(out, 'READ ME FIRST.txt'), [
 execFileSync('zip', ['-qr', 'Team-Builder-Windows.zip', 'Team Builder'], { cwd: dist });
 execFileSync('zip', ['-qr', 'Team-Builder-Update.zip', 'Team Builder/resources/app'], { cwd: dist });
 execFileSync('zip', ['-qr', path.join(dist, 'Team-Builder-Addon.zip'), 'TeamBuilder', '-x', '*.DS_Store'], { cwd: path.join(root, 'addon') });
-console.log(`dist/Team-Builder-Windows.zip, ${Math.round(fs.statSync(path.join(dist, 'Team-Builder-Windows.zip')).size / 1e6)} MB, Electron ${version}`);
+fs.rmSync(path.join(dist, 'Team-Builder-Setup.exe'), { force: true });
+execFileSync('makensis', ['-V2', `-DROOT=${root}`, `-DDIST=${dist}`, path.join(root, 'scripts', 'setup.nsi')], { stdio: 'inherit' }); // brew install makensis
+console.log(`dist/Team-Builder-Setup.exe and dist/Team-Builder-Windows.zip, ${Math.round(fs.statSync(path.join(dist, 'Team-Builder-Windows.zip')).size / 1e6)} MB, Electron ${version}`);

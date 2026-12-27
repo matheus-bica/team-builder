@@ -92,7 +92,8 @@ let panel = null; // what is open to the right of the list: 'player', 'me', 'set
 // ---- what the window shows
 
 let unread = []; // times of recent pictures without a readable code
-let setup = ''; // what the last setup step answered
+let setup = settings.addonNews ?? ''; // what the last setup step answered
+save({ addonNews: undefined });
 const ADDON = path.join(__dirname, '..', 'addon', 'TeamBuilder'), addonDir = () => path.join(wowDir(), 'Interface', 'AddOns', 'TeamBuilder');
 const sameFile = (name) => { try { return fs.readFileSync(path.join(ADDON, name)).equals(fs.readFileSync(path.join(addonDir(), name))); } catch { return false; } };
 // step: the button that solves it, as [call, text].
@@ -481,7 +482,7 @@ async function checkUpdate(byHand = false) {
   if (byHand) { updateNote = 'Checking…'; push(); }
   try {
     update = await updates.find({ fetch: (url, options) => net.fetch(url, { ...options, cache: 'no-store' }), version, electron: process.versions.electron });
-    updateNote = !update ? 'You have the latest version.' : update.files ? 'The app closes and opens again. Your key and characters stay.' : 'This one needs the full download. Your key and characters stay.';
+    updateNote = !update ? 'You have the latest version.' : update.files ? 'The app closes and opens again, and the addon is updated too. Your key and characters stay.' : 'This one needs the full download. Your key and characters stay.';
   } catch (e) { if (byHand) updateNote = `${e.message}. Try again later.`; }
   push();
 }
@@ -665,6 +666,7 @@ const handlers = {
     if (!update.files) return void shell.openExternal(updates.RELEASES);
     try { updates.install(path.join(__dirname, '..'), update.files); }
     catch (e) { updateNote = `Could not replace the files: ${e.message}`; return push(); }
+    if (fs.existsSync(addonDir())) { handlers.installAddon(); save({ addonNews: setup }); } // the new addon goes along, said after the restart
     app.relaunch();
     app.quit();
   },

@@ -4,12 +4,22 @@ See who applies to your Mythic+ group in World of Warcraft before you accept the
 
 ## Install on Windows 11
 
-1. Download [Team-Builder-Windows.zip](https://github.com/matheus-bica/team-builder/releases/latest/download/Team-Builder-Windows.zip) and unpack all of it.
-2. Open `Team Builder.exe`. Windows warns because the app is not signed: choose More info, then Run anyway.
+1. Download [Team-Builder-Setup.exe](https://github.com/matheus-bica/team-builder/releases/latest/download/Team-Builder-Setup.exe).
+2. Open it. Windows warns because the app is not signed: choose More info, then Run anyway.
 3. Press **Install addon** when the app asks, then restart WoW.
 4. In Settings, follow the steps to add your own free Warcraft Logs key.
 
-After that the app finds new versions by itself and shows an **Update** button. Your key and characters stay.
+Rather not install anything? [Team-Builder-Windows.zip](https://github.com/matheus-bica/team-builder/releases/latest/download/Team-Builder-Windows.zip) is the same app in a folder: unpack all of it and open `Team Builder.exe`.
+
+## Install on a Mac with an Apple chip
+
+1. Download [Team-Builder-Mac.zip](https://github.com/matheus-bica/team-builder/releases/latest/download/Team-Builder-Mac.zip), unpack it and move `Team Builder` to your Applications folder.
+2. Open it. macOS stops it because the app is not from the App Store: open System Settings, Privacy & Security, scroll down and choose Open Anyway.
+3. Follow steps 3 and 4 above.
+
+## Updates
+
+The app finds new versions by itself and shows an **Update** button. Your key and characters stay.
 
 ## How it works
 
