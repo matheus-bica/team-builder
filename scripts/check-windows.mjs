@@ -76,12 +76,15 @@ stop();
 await wait(1000);
 const about = path.join(app, 'package.json');
 fs.writeFileSync(about, fs.readFileSync(about, 'utf8').replace(/"version": "[^"]+"/, '"version": "0.0.1"'));
+const toc = path.join(wow, 'Interface', 'AddOns', 'TeamBuilder', 'TeamBuilder.toc');
+fs.writeFileSync(toc, 'old');
 start();
 const found = await until('update', 'document.querySelector("#update")?.textContent', (v) => /^Update to/.test(v));
 await js('document.querySelector("#update").click()').catch(() => {});
-const after = await until('updated', VERSION, (v) => v?.startsWith(`Version ${found.slice(10)},`));
+const after = await until('updated', 'api.state().then((s) => s.version)', (v) => v === found.slice(10)); // the text is only there while Settings is open
+assert.equal(fs.readFileSync(toc, 'utf8'), fs.readFileSync(path.join(app, 'addon', 'TeamBuilder', 'TeamBuilder.toc'), 'utf8'));
 assert.equal(await js('api.state().then((s) => s.settings.hasKey)'), true);
-ok(`${found} works, and the key is still there: ${after}`);
+ok(`${found} works: now ${after}, with its addon, and the key is still there`);
 
 stop();
 execFileSync(path.join(dir, 'Uninstall.exe'), ['/S']);
