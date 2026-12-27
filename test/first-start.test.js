@@ -1,0 +1,80 @@
+// The real app on a new Windows computer (pretended), while Raider.IO does not give the names of the dungeons at first. This file is both the test and the app it starts.
+const DUNGEONS = ['Altar of Fangs', 'Murder Row', 'Voidscar Arena'];
+
+if (process.versions.electron) {
+  const electron = require('electron'), { app, net, safeStorage, BrowserWindow } = electron;
+  const fs = require('node:fs'), path = require('node:path'), wow = path.join(process.env.TB_DATA, 'wow', '_retail_');
+  app.setPath('userData', process.env.TB_DATA);
+  fs.mkdirSync(wow, { recursive: true });
+  let offline = true, keyWorks = true, asked = 0, onText;
+  const json = (body) => new Response(JSON.stringify(body));
+  net.fetch = async (url, options) => {
+    if (url.includes('static-data')) {
+      if (offline) throw new Error('offline');
+      return json(url.includes('raiding') ? { raids: [{ name: 'A raid', slug: 'a', encounters: [] }] } : { seasons: [{ is_main_season: true, starts: { us: '2026-01-01' }, dungeons: DUNGEONS.map((name) => ({ name })) }] });
+    }
+    if (url.includes('characters/profile')) return json({ realm: 'Stormrage', profile_url: 'https://raiderio.com/characters/us/stormrage/Bob', class: 'Mage', active_spec_role: 'DPS' });
+    if (url.endsWith('/token') && !keyWorks) return new Response('{}', { status: 401 });
+    if (url.endsWith('/token')) return json({ access_token: 'x', expires_in: 999 });
+    const { query } = JSON.parse(options.body);
+    if (query.includes('worldData')) return json({ data: { rateLimitData: { limitPerHour: 1000, pointsSpentThisHour: 30, pointsResetIn: 900 }, worldData: { zones: [{ id: 5, name: 'Mythic+ Season 2', frozen: false, encounters: DUNGEONS.map((name, i) => ({ id: i + 1, name })) }] } } });
+    const ids = [...query.matchAll(/\be(\d+):/g)].map(([, id]) => id);
+    asked += ids.length;
+    return json({ data: { characterData: { character: { hidden: false, ...Object.fromEntries(ids.map((id) => [`e${id}`, { ranks: [{ bracketData: 15, medal: 'gold', rankPercent: 50, amount: 1e6, report: { code: 'a', fightID: 1 } }] }])) } } } });
+  };
+  Object.assign(safeStorage, { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(s), decryptString: (b) => b.toString() });
+  let place = 'hidden';
+  Object.assign(BrowserWindow.prototype, { showInactive() { place = 'shown'; }, minimize() { place = 'minimized'; }, setSkipTaskbar(skip) { if (!skip && place === 'minimized') place = 'taskbar'; }, hide() { place = 'hidden'; }, isMinimized: () => place === 'taskbar' });
+  Object.defineProperty(process, 'platform', { value: 'win32' });
+  require('node:os').release = () => '10.0.26100';
+  require('../src/watcher').createWatcher = (options) => { onText = options.onText; return () => {}; };
+  require('../src/main');
+  const list = () => onText('LISTED\t1\t1\t0\t1\tMurder Row (Mythic Keystone)\t0\t1\t0\n1\tBob-Stormrage\tMAGE\tDAMAGER\t330\t3000\tFrost');
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  app.whenReady().then(async () => {
+    const [win] = BrowserWindow.getAllWindows(), js = (code) => win.webContents.executeJavaScript(code), until = async (code) => { for (let i = 0; i < 50 && !await js(code); i++) await wait(100); };
+    await until('Boolean(window.api) && document.readyState === "complete"');
+    // The folder is asked for first, then the addon goes in there.
+    const waiting = async () => { await wait(150); return js('[document.querySelector(".waiting h2").textContent, document.querySelector("#step").hidden ? null : document.querySelector("#step").textContent].join()'); };
+    const steps = [await waiting()], click = async (folder) => { electron.dialog.showOpenDialog = async () => ({ filePaths: [folder] }); await js('document.querySelector("#step").click()'); steps.push(await waiting()); };
+    await click(process.env.TB_DATA);
+    await click(path.dirname(wow));
+    if (process.env.TB_SHOT) fs.writeFileSync(process.env.TB_SHOT, (await win.webContents.capturePage()).toPNG());
+    await click();
+    const addon = path.join(wow, 'Interface', 'AddOns', 'TeamBuilder', 'TeamBuilder.lua'), copied = fs.existsSync(addon);
+    fs.appendFileSync(addon, '-- older');
+    steps.push(await waiting().then(() => wait(1100)).then(waiting));
+    const saved = [await js('api.saveKey("id", "")'), await js('api.saveKey("id", "01234567-89ab-cdef-0123-456789abcdef")'), await js('api.saveKey("id", " secret ")')];
+    const tested = [];
+    for (const good of [false, true]) { keyWorks = good; await js('document.querySelector("#testkey").click()'); await wait(150); tested.push(await js('document.querySelector("#notice").textContent')); }
+    if (process.env.TB_SHOT) fs.writeFileSync(`${process.env.TB_SHOT}.key.png`, (await win.webContents.capturePage()).toPNG());
+    list();
+    await wait(800);
+    await js('api.select("bob-stormrage")');
+    await wait(400);
+    const before = asked;
+    offline = false;
+    list();
+    await until('Boolean(document.querySelector("#load-all"))');
+    const load = await js('document.querySelectorAll("button.load:not(#load-all)").length'), loadAll = await js('document.querySelector("#load-all")?.textContent ?? null');
+    await js('api.openPanel(null)');
+    onText('CLOSED\t2\t0\t0\t1\t');
+    const closed = place;
+    list();
+    console.log(`RESULT ${JSON.stringify({ steps, copied, saved, tested, before, asked, loadAll, load, closed, again: place })}`);
+    app.exit();
+  }).catch((e) => { console.log(e); app.exit(1); });
+} else {
+  const test = require('node:test'), assert = require('node:assert/strict');
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { execFile } = require('node:child_process');
+  test('first start: only the listed dungeon is loaded, the others wait for Load, and the app stays in the Windows taskbar. The addon is offered first', { timeout: 40_000 }, async () => {
+    const data = fs.mkdtempSync(path.join(os.tmpdir(), 'team-builder-'));
+    try {
+      const out = await new Promise((done) => execFile(require('electron'), [__filename], { env: { ...process.env, TB_DATA: data }, timeout: 30_000 }, (e, stdout, stderr) => done(stdout + (e ? stderr : ''))));
+      assert.deepEqual(JSON.parse(/RESULT (.*)/.exec(out)?.[1] ?? JSON.stringify(out)), {
+        steps: ['Where is WoW installed?,Choose folder', 'Where is WoW installed?,Choose folder', 'Add the addon to WoW,Install addon', 'Addon installed,', 'Update the addon,Update addon'], copied: true, saved: [false, false, true],
+        tested: ['The test failed. Warcraft Logs rejected the API key. Paste the client ID and the client secret again.', 'The key works. 3% of this hour’s allowance used.'],
+        before: 0, asked: 1, loadAll: 'Load all (2 points)', load: 2, closed: 'taskbar', again: 'shown' });
+    } finally { fs.rmSync(data, { recursive: true, force: true }); }
+  });
+}

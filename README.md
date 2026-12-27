@@ -1,0 +1,24 @@
+# Team Builder
+
+See who applies to your Mythic+ group in World of Warcraft before you accept them: Raider.IO score, best keys, parses and dps or hps in the dungeon you listed, in a small window over the game.
+
+## Install on Windows 11
+
+1. Download [Team-Builder-Windows.zip](https://github.com/matheus-bica/team-builder/releases/latest/download/Team-Builder-Windows.zip) and unpack all of it.
+2. Open `Team Builder.exe`. Windows warns because the app is not signed: choose More info, then Run anyway.
+3. Press **Install addon** when the app asks, then restart WoW.
+4. In Settings, follow the steps to add your own free Warcraft Logs key.
+
+After that the app finds new versions by itself and shows an **Update** button. Your key and characters stay.
+
+## How it works
+
+A WoW addon cannot talk to other programs. This one draws the applicant list as a small black and white pattern in the top-left corner, takes a screenshot of the game and hides it. The app reads the picture and deletes it. The names are only used to look the players up on Raider.IO and Warcraft Logs. Your key is stored encrypted on your computer.
+
+In the game: `/tb` shows the state, `/tb refresh` sends the list again, `/tb test` tests the connection, `/tb off` and `/tb on` pause it.
+
+## Development
+
+`npm install`, then `npm start`, `npm test`, `npm run build:mac` or `npm run build:windows` (both on a Mac).
+
+Not affiliated with Blizzard, Raider.IO or Warcraft Logs.

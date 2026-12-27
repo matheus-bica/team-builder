@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src https://cdn.raiderio.net https://render.worldofwarcraft.com">
+<title>Team Builder</title>
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="style.css">
+<body>
+  <header class="bar">
+    <span class="status" role="status"></span>
+    <span id="trouble" class="quiet"></span>
+    <button class="action" id="update" hidden></button>
+    <button id="refresh">Refresh all</button>
+    <nav class="tabs" aria-label="Open next to the list">
+      <button data-panel="player" hidden></button>
+      <button data-panel="me">My parses</button>
+      <button data-panel="settings">Settings</button>
+    </nav>
+    <button id="back" hidden>Back to list</button>
+    <button id="hide">Hide</button>
+  </header>
+  <div class="columns">
+    <section class="list" aria-label="Applicants">
+      <div class="filters">
+        <button data-role="TANK">Tank</button><button data-role="HEALER">Healer</button><button data-role="DAMAGER">DPS</button>
+        <button id="classes" aria-expanded="false">Class or spec</button>
+        <span class="key" id="yourkey" title="Applicants are ranked for this key level"><button id="lower" aria-label="Lower key level">−</button><span id="target"></span><button id="higher" aria-label="Higher key level">+</button></span>
+      </div>
+      <section class="picker" hidden></section>
+      <main class="rows"></main>
+      <div class="waiting" hidden>
+        <div class="party" aria-hidden="true"></div>
+        <h2></h2>
+        <p class="quiet"></p>
+        <button class="action" id="step" hidden></button>
+      </div>
+    </section>
+    <section class="pane" hidden>
+      <div class="detail" data-part-of="player"></div>
+      <div class="mine" data-part-of="me" hidden>
+        <div class="filters">
+          <span id="characters"></span>
+          <button id="add" aria-expanded="false">Add character</button>
+          <span class="key" id="kind"></span>
+        </div>
+        <form id="addform" class="filters" hidden>
+          <input id="newname" placeholder="Name-Realm" aria-label="Character name and realm" autocomplete="off" spellcheck="false">
+          <button>Add</button><span id="problem" class="bad" role="alert"></span>
+        </form>
+        <div class="numbers"></div>
+      </div>
+      <div class="settings" data-part-of="settings" hidden>
+        <h2>Ranking</h2>
+        <p>What decides the order of applicants. Roles your group still needs always come first.</p>
+        <h3>Keys</h3>
+        <div class="weights" id="weights"></div>
+        <div id="raidorder">
+          <h3>Raids</h3>
+          <div class="weights" id="raidWeights"></div>
+        </div>
+        <button id="resetweights" class="link">Back to the standard ranking</button>
+        <div id="keypart">
+        <h2>Warcraft Logs key</h2>
+        <p class="quiet" id="keystate"></p>
+        <p>The key is free and shows parses, dps and hps. It is not your Warcraft Logs email or password.</p>
+        <ol>
+          <li>Open <button class="link" id="getkey">warcraftlogs.com/api/clients</button> and sign in.</li>
+          <li>Press Create Client. Name: anything, such as Team Builder. Redirect URL: <b>http://localhost</b>. Leave Public Client unticked.</li>
+          <li>The site shows a client ID and a client secret. Copy both right away, it may show the secret only once.</li>
+        </ol>
+        <label>Client ID <input id="wclid" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" aria-describedby="idnote"><small class="quiet" id="idnote">36 characters with four dashes</small></label>
+        <label>Client secret <input id="wclsecret" type="password" autocomplete="off" placeholder="Paste the secret here" aria-describedby="secretnote"><small class="quiet" id="secretnote">The long code without dashes. Keep it private, like a password</small></label>
+        <button class="action" id="savekey">Save key</button>
+        <button id="testkey" title="Costs at most 1 Warcraft Logs point">Test key</button>
+        <p id="notice" role="status" class="note"></p>
+        </div>
+
+        <h2>Paste names</h2>
+        <p>If applicants do not arrive by themselves, type /tb in WoW, copy the names and paste them here.</p>
+        <label>Names, one Name-Realm per line <textarea id="names" rows="5" spellcheck="false"></textarea></label>
+        <button class="action" id="paste">Look up names</button>
+
+        <h2>WoW folder and addon</h2>
+        <p id="folder" class="quiet"></p>
+        <button class="action" id="pick">Choose folder</button>
+        <button class="action" id="install">Install addon</button>
+        <p id="installed" role="status" class="note"></p>
+
+        <h2>Shortcuts</h2>
+        <p id="hotkey"></p>
+
+        <h2>Updates</h2>
+        <p id="version" class="quiet"></p>
+        <button class="action" id="findupdate"></button>
+        <p id="updatenote" role="status" class="note"></p>
+        <button class="link" id="quit">Quit Team Builder</button>
+      </div>
+    </section>
+  </div>
+  <script src="common.js"></script>
+  <script src="list.js"></script>
+  <script src="player.js"></script>
+  <script src="mine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

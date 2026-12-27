@@ -1,0 +1,287 @@
+// Shared by all parts of the window. Everything from the game or the web goes in as text, never as HTML.
+const CLASS_COLORS = {
+  WARRIOR: '#c69b6d', PALADIN: '#f48cba', HUNTER: '#aad372', ROGUE: '#fff468', PRIEST: '#ffffff', DEATHKNIGHT: '#e8495f',
+  SHAMAN: '#3f8cf0', MAGE: '#3fc7eb', WARLOCK: '#9c9cf0', MONK: '#00ff98', DRUID: '#ff7c0a', DEMONHUNTER: '#c85ae0', EVOKER: '#45b39c',
+};
+// Racials that change what a player can do for the group. Damage and healing racials are left out.
+const RACIALS = {
+  'Night Elf': 'Shadowmeld: can skip mechanics aimed at them', Dwarf: 'Stoneform: removes their own bleeds and debuffs',
+  'Dark Iron Dwarf': 'Fireblood: removes their own bleeds and debuffs', 'Blood Elf': 'Arcane Torrent: removes a buff from nearby enemies',
+  Tauren: 'War Stomp: stuns nearby enemies', 'Highmountain Tauren': 'Bull Rush: knocks down enemies in a line', 'Kul Tiran': 'Haymaker: stuns and knocks back one enemy',
+  Pandaren: 'Quaking Palm: incapacitates one enemy', Human: 'Will to Survive: breaks stuns on themselves', Gnome: 'Escape Artist: breaks roots and slows on themselves',
+};
+const REASONS = {
+  invited: 'invited', declined: 'declined by you', declined_full: 'declined, group full', declined_delisted: 'declined, listing closed',
+  invitedeclined: 'declined your invite', timedout: 'application expired', cancelled: 'left', failed: 'left', gone: 'left',
+};
+const LEAVER = 'Keystone Deserter: WoW gives this mark to players who repeatedly leave Mythic+ keys before the end.';
+const everyone = (state) => [...state.players, ...state.left];
+// The player as the damage or healing switch shows them.
+const facing = (p) => (p?.alt ? { ...p, ...p.alt } : p);
+const findPlayer = (state, key) => [...everyone(state), ...(state.me ? [state.me] : [])].find((p) => p.key === key);
+const ROLES = { TANK: 'Tank', HEALER: 'Healer', DAMAGER: 'DPS' };
+
+const $ = (selector) => document.querySelector(selector);
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(props)) {
+    if (name === 'style') node.style.cssText = value;
+    else if (name.startsWith('on')) node[name] = value;
+    else if (value != null && value !== false) node.setAttribute(name, value);
+  }
+  node.append(...children.filter((c) => c != null));
+  return node;
+}
+
+const day = (date) => new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const same = (a, b) => a.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') === b.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+// The colours Warcraft Logs uses for percentiles, a little lighter where they are hard to read on dark.
+const timeLeft = (run) => (run.limit >= run.ms ? `${clock(run.limit - run.ms)} left` : `${clock(run.ms - run.limit)} over`);
+const parseColor = (p) => (p >= 100 ? '#e5cc80' : p >= 99 ? '#f07db8' : p >= 95 ? '#ff9130' : p >= 75 ? '#c583ff' : p >= 50 ? '#5fa4ff' : p >= 25 ? '#5fe04c' : '#b3b0aa');
+const classStyle = (p) => (CLASS_COLORS[p.class] ? `--class:${CLASS_COLORS[p.class]}` : '');
+// Every group that applies gets the next colour and keeps it while the list moves.
+const GROUP_COLORS = ['#5fa8f5', '#e8925a', '#b58cf0', '#74c48a'], groupColors = new Map();
+function groupStyle({ group, join }) {
+  if (!join) return '';
+  if (!groupColors.has(group)) groupColors.set(group, GROUP_COLORS[groupColors.size % GROUP_COLORS.length]);
+  return `;--group:${groupColors.get(group)}`;
+}
+const scoreStyle = (p) => (/^#[0-9a-f]{6}$/i.test(p.rio?.data?.color) ? `color:color-mix(in srgb, ${p.rio.data.color} 78%, white)` : '');
+// A picture that cannot load disappears instead of showing a broken icon.
+const picture = (src, props = {}) => el('img', { src, alt: '', draggable: 'false', onerror: (e) => { e.target.style.visibility = 'hidden'; }, ...props });
+const ROLE_ICONS = { TANK: 'M8 1 14 3v5c0 4-3 6-6 7-3-1-6-3-6-7V3z', HEALER: 'M6 2h4v4h4v4h-4v4H6v-4H2V6h4z', DAMAGER: 'M14 1 13 6 7 12 9 14 7.500 15 5 13 2.500 15.500.500 13.500 3 11 1 8.500 2 7 4 9 10 3z' };
+function roleIcon(role) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  path.setAttribute('d', ROLE_ICONS[role]);
+  svg.append(path);
+  return el('span', { class: `role ${role.toLowerCase()}`, role: 'img', 'aria-label': ROLES[role], title: ROLES[role] }, svg);
+}
+const portrait = (p) => el('span', { class: 'face' }, p.rio?.data?.portrait ? picture(p.rio.data.portrait, { class: 'portrait' }) : el('span', { class: 'portrait' }), ROLE_ICONS[p.role] ? roleIcon(p.role) : null);
+
+// The game does not always send the spec. Raider.IO's is only right when it fits the role they applied for.
+const SPEC_ROLES = { Protection: 'TANK', Blood: 'TANK', Brewmaster: 'TANK', Guardian: 'TANK', Vengeance: 'TANK', Holy: 'HEALER', Discipline: 'HEALER', Restoration: 'HEALER', Mistweaver: 'HEALER', Preservation: 'HEALER' };
+function specOf(p) {
+  const spec = p.spec || p.rio?.data?.spec;
+  return p.spec || (spec && (!p.role || (SPEC_ROLES[spec] ?? 'DAMAGER') === p.role)) ? spec : ROLES[p.role];
+}
+
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+// Switches every number between damage and healing. The player's role decides where it starts.
+const viewSwitch = (player) => el('span', { class: 'steps', role: 'group', 'aria-label': 'Show damage or healing' },
+  ...[['Damage', false], ['Healing', true]].map(([text, healing]) => el('button', { 'aria-pressed': String(player.healing === healing), onclick: () => api.setView(player.key, healing) }, text)));
+const compare = (level, target) => (level > target ? `${level - target} above` : level < target ? `${target - level} below` : 'same level');
+
+// DPS or HPS in the log closest to your key. It comes with the parse.
+function runLine({ rank: { log }, role }) {
+  if (log?.amount == null) return null;
+  return el('span', { class: 'line', title: `In their +${log.level} log from ${day(log.date)}` }, el('b', {}, `${compact.format(log.amount)} ${role === 'HEALER' ? 'hps' : 'dps'}`), el('span', { class: 'quiet' }, `at +${log.level}`));
+}
+
+// What to say while a site has no answer. Returns null when there is data to show.
+function gap(part, none) {
+  if (part?.status === 'ok') return null;
+  if (part?.status === 'none') return el('span', { class: 'quiet' }, none);
+  if (part?.status === 'hidden') return el('span', { class: 'flag', title: 'This player hides their logs on Warcraft Logs, so nobody can check their parses.' }, 'logs hidden');
+  if (part?.status === 'error') return el('span', { class: 'quiet', title: part.message }, 'no answer');
+  if (part?.status === 'off') return el('span', { class: 'quiet', title: 'Raid logs are turned off for now, to save Warcraft Logs points. The order uses boss kills.' }, 'raid logs off');
+  return el('span', { class: 'quiet' }, part ? '…' : '–');
+}
+
+// Pointing at anything with these attributes lists the player's older runs of that dungeon.
+const older = (player, name) => ({ 'data-player': player.key, 'data-dungeon': name });
+const bar = (player, name, value, kind, style, extra) => el('span', { class: `slot ${kind}`, ...older(player, name) }, el('span', {}, el('i', { style })), el('small', {}, String(value ?? '–')), extra);
+
+function strip(player, state) {
+  const best = player.rio?.data?.best;
+  if (!best) return el('div', { class: 'strip' });
+  const names = state.dungeons.length ? state.dungeons.map((d) => d.name) : best.map((r) => r.dungeon);
+  // One scale for the whole list. Starting 10 levels under the top key makes +15 and +19 look different.
+  const top = Math.max(...everyone(state).flatMap((p) => p.rio?.data?.best.map((r) => r.level) ?? []));
+  return el('div', { class: 'strip', role: 'img', 'aria-label': best.map((r) => `${r.dungeon} +${r.level}`).join(', ') },
+    ...names.map((name) => {
+      const run = best.find((r) => r.dungeon === name);
+      return bar(player, name, run?.level, `${run ? (run.timed ? '' : 'late') : 'none'} ${name === state.dungeon ? 'here' : ''}`, `height:${run ? Math.max(12, 100 - 9 * (top - run.level)) : 5}%`);
+    }));
+}
+
+// In a raid: one bar per boss, height and colour are the best parse on it.
+function bossStrip(player, state) {
+  const bosses = player.raid?.data?.bosses;
+  return el('div', { class: 'strip counted', role: 'img', 'aria-label': (bosses ?? []).map((b) => `${b.name} ${b.percent ?? 'no parse'}, ${b.kills} kills`).join(', ') },
+    ...(bosses ?? []).map((b) => bar(player, b.name, b.percent, b.percent === null ? 'none' : '',
+      b.percent === null ? 'height:5%' : `height:${Math.max(12, b.percent)}%;background:${parseColor(b.percent)};border-color:${parseColor(b.percent)}`,
+      el('small', { class: 'kills' }, b.kills ? `×${b.kills}` : ''))));
+}
+
+// Bosses killed at the listed difficulty, or their best progress when that is none.
+function raidProgress(player, state) {
+  const p = player.progress;
+  if (!p) return el('span', { class: 'quiet' }, 'no kills');
+  return el('span', {}, el('span', { class: 'num' }, `${p.killed}/${p.total}`), el('small', {}, p.killed || !p.best ? state.raid.difficulty.name : `best ${p.best}`));
+}
+
+// The game knows the score of this moment, Raider.IO can be hours behind.
+const scoreOf = (p) => p.score || p.rio?.data?.score || 0;
+// Scores that put the current one in context: [value, text, worth noticing].
+function otherScores(player) {
+  const { score: listed, previous, roleScores } = player.rio?.data ?? {}, score = scoreOf(player), asRole = roleScores?.[player.role];
+  const list = [];
+  if (player.main > score) list.push([Math.round(player.main), 'on their main', true]);
+  if (previous) list.push([Math.round(previous), 'last season', previous > score]);
+  if (player.mainPrevious > (previous ?? 0)) list.push([Math.round(player.mainPrevious), 'on their main last season', false]);
+  if (roleScores && asRole < listed - 1) list.push([Math.round(asRole), `as ${{ TANK: 'tank', HEALER: 'healer', DAMAGER: 'DPS' }[player.role]}`, false]);
+  return list;
+}
+
+// "3 keys with you, 2 timed, up to +17"
+function withYou({ together, logs }) {
+  if (!together.length) return null;
+  if (logs?.data?.all === false) return 'Did keys with you'; // the count needs the logs of every dungeon
+  const timed = together.filter((r) => r.timed).length, highest = Math.max(...together.map((r) => r.level));
+  return `${together.length} ${together.length === 1 ? 'key' : 'keys'} with you, ${timed} timed, ${together.length === 1 ? 'at' : 'up to'} +${highest}`;
+}
+
+function row(player, state) {
+  const { rio, wcl, bestHere } = player;
+  const score = scoreOf(player);
+  const facts = [specOf(player), player.ilvl || ''];
+  const { log } = player.rank, race = rio?.data?.race, reason = REASONS[player.status], rounded = (n) => Math.round(n);
+  let here = gap(rio, 'no profile');
+  if (!here && state.raid) here = raidProgress(player, state);
+  else if (!here) {
+    const run = bestHere ?? (state.dungeon ? null : [...rio.data.best].sort((a, b) => b.level - a.level)[0]);
+    here = run
+      ? el('span', {}, el('span', { class: `num ${!state.target || !state.dungeon ? '' : run.level >= state.target ? 'good' : run.level < state.target - 1 ? 'bad' : ''}` }, `+${run.level}`),
+        el('small', {}, !state.dungeon ? 'best key' : !state.target ? (run.timed ? 'timed here' : 'over time here') : `${run.timed ? '' : 'over, '}${compare(run.level, state.target)}`))
+      : el('span', { class: 'quiet' }, 'none here');
+  }
+  let parse = state.settings.hasKey ? gap(state.raid ? player.raid : wcl, state.dungeon ? 'no logs here' : 'no logs') : el('span', { class: 'quiet', title: 'Add a Warcraft Logs key in Settings' }, 'logs off');
+  if (!parse) {
+    const hit = log ?? (player.parseHere != null ? { percent: player.parseHere } : null), easy = hit?.level && state.target - hit.level > 2, value = hit ? hit.percent : (state.raid ? player.raid : wcl).data.average;
+    parse = el('span', { title: `Best ${player.role === 'HEALER' ? 'healing' : 'damage'} parse here on the key closest to yours.${log ? ` Counts as ${Math.round(player.rank.parse)} in the order, because of the key level.` : ''}` },
+      el('span', { class: 'num', style: easy ? 'color:var(--quiet)' : `color:${parseColor(value)}` }, String(value)), el('small', {}, ((kind) => (!hit ? `avg. ${kind}` : !hit.level ? `${kind} parse` : easy ? `${state.target - hit.level} below key` : `${kind} at +${hit.level}`))(player.role === 'HEALER' ? 'heal' : 'dmg')));
+  }
+  // Next to an open panel: "1.7M dps (69) at +18", or why there is no parse.
+  const brief = !state.panel ? null : el('span', { class: 'brief' }, ...(log?.amount == null ? [parse] : [withParse(log, player.role === 'HEALER' ? ' hps' : ' dps'), ` at +${log.level}`]));
+  return el('button', { class: `row ${player.gone ? 'gone' : ''} ${player.join ?? ''}`, 'data-key': player.key, 'aria-current': state.panel === 'player' && state.selected === player.key, style: classStyle(player) + groupStyle(player), onclick: (e) => api.select(player.key, e.target.closest('[data-dungeon]')?.dataset.dungeon) },
+    portrait(player),
+    el('span', { class: 'who', title: `${player.name}-${player.realm}\nRank: score ${rounded(player.rank.score)}, ${state.raid ? 'boss kills' : 'key level'} ${rounded(player.rank.level)}, parse ${rounded(player.rank.parse)}, main ${rounded(player.rank.main)}, last season ${rounded(player.rank.previous)} of 100` },
+      el('b', {}, player.name), player.leaver ? el('em', { class: 'leaver', 'data-warning': LEAVER }, 'leaver') : null, player.join === 'first' ? el('em', { class: 'together-tag', title: 'They applied together, so you accept or decline all of them.' }, `group of ${player.inGroup}`) : null, reason ? el('em', { class: 'reason' }, reason) : null,
+      el('small', {}, race ? el('span', { class: RACIALS[race] ? 'racial' : '', title: RACIALS[race] }, race) : null, `${race ? ', ' : ''}${facts.filter(Boolean).join(', ')}`), brief),
+    el('span', { class: 'score', title: otherScores(player).map(([value, text]) => `${value} ${text}`).join('\n') }, el('span', { class: 'num', style: scoreStyle(player) }, score ? String(Math.round(score)) : '–'),
+      ...(player.main > score ? [el('small', { class: 'racial' }, `main ${Math.round(player.main)}`)] : rio?.data?.previous ? [el('small', {}, `last ${Math.round(rio.data.previous)}`)] : [])),
+    ...(state.panel ? [] : [ // next to an open panel there is no room for these
+      el('span', { class: 'here' }, here), state.raid ? bossStrip(player, state) : strip(player, state), el('span', { class: 'parse' }, parse), state.raid || player.gone ? null : runLine(player)]),
+    withYou(player) && !state.panel ? el('span', { class: 'with' }, withYou(player)) : null);
+}
+
+function showStatus(state) {
+  const node = document.querySelector('.status');
+  const waiting = !state.players.length && !state.left.length; // the list itself says it then
+  node.textContent = waiting ? 'Team Builder' : state.status.text + (state.status.level !== 'ok' ? '' : state.raid ? ` for ${state.raid.name}, ${state.raid.difficulty.name}` : state.dungeon ? ` for ${state.dungeon}` : '');
+  node.dataset.level = waiting ? 'ok' : state.status.level;
+}
+
+// Answers can come back faster than the eye, so the button always confirms the click for a moment.
+let clickedAt = 0;
+function refreshAll() {
+  clickedAt = Date.now();
+  api.refresh();
+  showRows(lastState);
+  setTimeout(() => showRows(lastState), 800);
+}
+
+// Nobody to show yet: a party of five that fills up while the app waits. Only its text is replaced, or the animation would start over.
+function showWaiting(state) {
+  const box = document.querySelector('.waiting'), party = box.querySelector('.party'), { level, text, hint, step } = state.status, button = box.querySelector('#step');
+  box.hidden = Boolean(state.players.length || state.left.length);
+  for (const part of ['.filters', '.rows']) document.querySelector(`.list > ${part}`).hidden = !box.hidden;
+  if (box.hidden) return;
+  if (!party.children.length) party.append(...['TANK', 'HEALER', 'DAMAGER', 'DAMAGER', 'DAMAGER'].map(roleIcon));
+  box.dataset.level = level;
+  box.querySelector('h2').textContent = text;
+  box.querySelector('p').textContent = hint ?? '';
+  button.hidden = !step;
+  if (step) { button.textContent = step[1]; button.onclick = () => api[step[0]](); }
+}
+
+function showRows(state) {
+  const list = document.querySelector('.rows'), shown = state.players.filter((p) => p.passes), out = state.players.length - shown.length, focused = document.activeElement?.dataset?.key;
+  const mine = state.panel === 'me' && state.me, parts = [...everyone(state).flatMap((p) => [p.rio, p.wcl, p.logs, p.raid]), ...(mine ? [mine.rio, mine.logs, ...mine.raids.flatMap((r) => r.levels.map((l) => l.found))] : [])].filter(Boolean);
+  const busy = Date.now() - clickedAt < 750 || parts.some((x) => x.busy || x.status === 'loading'), failed = parts.find((x) => x.stale || x.status === 'error');
+  const refresh = document.querySelector('#refresh');
+  refresh.disabled = busy;
+  refresh.textContent = busy ? 'Refreshing…' : mine ? 'Refresh' : 'Refresh all';
+  refresh.title = mine ? 'Get the latest for this character. Your characters are only looked up when you add them or press this. Costs 8 Warcraft Logs points.' : 'Get the latest for everyone. Logs less than 20 minutes old are kept, to save Warcraft Logs points. Open a player to refresh only them. For the applicant list itself, press the refresh button above the applicants in WoW, or type /tb refresh.';
+  const trouble = document.querySelector('#trouble');
+  const { logsBack } = state.settings;
+  trouble.textContent = logsBack ? `Logs are back in ${logsBack} min` : failed && !busy ? 'Some lookups failed' : '';
+  trouble.title = logsBack ? 'This hour’s Warcraft Logs points are used up. Missing logs load by themselves when they are back.' : failed?.stale ?? failed?.message ?? '';
+  // Groups are accepted as one, so they stay together and rank by their weakest member.
+  const weakest = (p, all) => Math.min(...all.filter((o) => o.group === p.group).map((o) => o.rank.total));
+  // One list. Whoever applied for a role your team already has goes below the rest, with everyone they applied with.
+  const filled = (p, all) => Number(Boolean(state.open) && all.some((o) => o.group === p.group && o.role && !state.open.includes(o.role)));
+  const inOrder = (players) => players.map((p) => ({ p, at: weakest(p, players), filled: filled(p, players) }))
+    .sort((a, b) => a.filled - b.filled || b.at - a.at || (a.p.group === b.p.group ? b.p.rank.total - a.p.rank.total : a.p.group < b.p.group ? -1 : 1))
+    .map(({ p }, i, all) => row({ ...p, join: p.inGroup < 2 ? null : all[i - 1]?.p.group !== p.group ? 'first' : all[i + 1]?.p.group !== p.group ? 'last' : 'middle' }, state));
+  list.replaceChildren(
+    ...(out ? [el('p', { class: 'filtered' }, shown.length ? `${out} hidden by your filter` : `None of the ${out} applicants match your filter`, el('button', { onclick: () => api.setFilter({ roles: [], classes: [] }) }, 'Show all'))] : []),
+    ...inOrder(shown),
+    ...(state.left.length ? [el('h2', { class: 'heading' }, 'No longer applying'), ...state.left.map((p) => row({ ...p, gone: true }, state))] : []));
+  showWaiting(state);
+  if (focused) [...list.children].find((n) => n.dataset.key === focused)?.focus();
+}
+
+// ---- the card with older runs
+
+const TIP_RUNS = 7;
+const tip = el('div', { class: 'tip', role: 'tooltip', hidden: true });
+let tipFor = null, lastState = null;
+
+function tipContent(player, name, state) {
+  const boss = state.raid && player.raid?.data?.bosses.find((b) => b.name === name);
+  if (boss) return [el('b', {}, name), el('p', {}, boss.percent === null ? 'No parse' : `Best ${boss.percent}, median ${boss.median ?? '–'}, ${boss.kills} logged ${boss.kills === 1 ? 'kill' : 'kills'} on ${state.raid.difficulty.name}`)];
+  const runs = player.history.filter((r) => same(r.dungeon, name));
+  const note = { loading: 'Looking for older runs…', error: 'Warcraft Logs failed, so older runs may be missing.', hidden: 'Logs hidden, only Raider.IO runs shown.' }[player.logs?.status];
+  return [el('b', {}, name),
+    runs.length ? el('table', {}, ...runs.slice(0, TIP_RUNS).map((r) => el('tr', {},
+      el('td', { class: 'num' }, `+${r.level}`),
+      el('td', { class: r.timed === false ? 'bad' : '' }, r.ms ? timeLeft(r) : r.timed === null ? '' : r.timed ? 'timed' : 'over time'),
+      el('td', {}, r.spec ?? ''),
+      el('td', {}, r.percent == null ? '' : el('span', { style: `color:${parseColor(r.percent)}` }, `${r.percent} parse`)),
+      el('td', { class: 'quiet' }, day(r.start))))) : el('p', { class: 'quiet' }, 'No known runs'),
+    runs.length > TIP_RUNS ? el('p', { class: 'quiet' }, `and ${runs.length - TIP_RUNS} older`) : null,
+    note ? el('p', { class: 'quiet' }, note) : null].filter(Boolean);
+}
+
+function showTip() {
+  if (tipFor?.warning) tip.replaceChildren(el('b', { class: 'bad' }, 'Leaver'), el('p', {}, tipFor.warning));
+  const player = tipFor?.key && (tipFor.ranked ? (p) => p : facing)(findPlayer(lastState, tipFor.key));
+  tip.hidden = !player && !tipFor?.warning;
+  if (tip.hidden) return;
+  if (player) tip.replaceChildren(...tipContent(player, tipFor.name, lastState));
+  const { rect } = tipFor, { offsetWidth: w, offsetHeight: h } = tip;
+  const y = rect.bottom + 6 + h <= innerHeight ? rect.bottom + 6 : rect.top - 6 - h;
+  tip.style.left = `${Math.max(6, Math.min(innerWidth - w - 6, rect.left + rect.width / 2 - w / 2))}px`;
+  tip.style.top = `${Math.max(6, y)}px`;
+}
+
+function point(target) {
+  const warning = target?.closest?.('[data-warning]'), node = target?.closest?.('[data-dungeon]');
+  tipFor = warning ? { warning: warning.dataset.warning, rect: warning.getBoundingClientRect() } : node && lastState ? { key: node.dataset.player, name: node.dataset.dungeon, ranked: Boolean(node.closest('.list')), rect: node.getBoundingClientRect() } : null;
+  showTip();
+}
+
+function start(show) {
+  const render = (state) => { lastState = state; show(state); showTip(); };
+  document.body.append(tip);
+  document.addEventListener('pointerover', (e) => point(e.target));
+  document.documentElement.addEventListener('pointerleave', () => point(null));
+  document.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) point(e.target); });
+  document.addEventListener('scroll', () => point(null), true);
+  document.body.classList.toggle('mac', api.mac);
+  api.onState(render);
+  api.state().then(render);
+}
