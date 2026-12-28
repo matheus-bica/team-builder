@@ -1,7 +1,7 @@
 {
   "name": "group-lookup",
   "productName": "Group Lookup",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "private": true,
   "main": "src/main.js",
   "scripts": {
