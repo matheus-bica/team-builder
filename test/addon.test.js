@@ -7,6 +7,7 @@ const path = require('node:path');
 const { lua, lauxlib, lualib, to_luastring: L } = require('fengari');
 const { decodeBitmap, parseMessage } = require('../src/message');
 const { createWatcher } = require('../src/watcher');
+const { createLogReader } = require('../src/gamelog');
 
 function game() {
   const S = lauxlib.luaL_newstate(), shots = [];
@@ -148,4 +149,50 @@ test('watcher deletes only our pictures and shows only fresh ones', () => {
   assert.deepEqual(fs.readdirSync(dir).sort(), ['WoWScrnShot_122626_000003.jpg', 'WoWScrnShot_122626_000004.jpg', 'notes.jpg']);
   assert.deepEqual([got.length, unread], [1, 1]);
   fs.rmSync(dir, { recursive: true });
+});
+
+// WoW with a log, as a file that only grows when WoW has 32 KB to write.
+function gameWithLog() {
+  const { run, shots } = game(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gl-')), file = path.join(dir, 'General.log'), got = [];
+  run('C_Log = { LogMessage = function(m) emit(\'"\' .. m .. \'"\') end }');
+  let waiting = '', pictures = 0;
+  fs.writeFileSync(file, '');
+  return {
+    run, got, file, dir, tick: createLogReader({ file, onText: (t) => got.push(parseMessage(t)) }), get pictures() { return pictures; },
+    write() {
+      for (const m of shots.splice(0)) {
+        if (typeof m !== 'string') { pictures++; continue; }
+        waiting += `12/28 00:18:23.712  [N][Lua] ${m}\r\n`;
+        if (waiting.length >= 32768) { fs.appendFileSync(file, waiting); waiting = ''; }
+      }
+    },
+  };
+}
+
+test('sends through the log of WoW without any screenshot, and the app gets the whole list at once', () => {
+  const g = gameWithLog(), next = (code) => { g.run(code); g.write(); g.tick(); return g.got.at(-1); };
+  assert.deepEqual(next('LISTED = true; N = 5; fire("PLAYER_ENTERING_WORLD"); wait(4)').players.map((p) => p.name), ['Plâyer1', 'Samerealm', 'Plâyer3', 'Plâyer4', 'Plâyer5']);
+  assert.equal(next('N = 60; fire("LFG_LIST_APPLICANT_UPDATED"); wait(3)').players.length, 40, 'a list of many lines');
+  assert.equal(next('LISTED = false; wait(3)').kind, 'CLOSED');
+  assert.deepEqual([g.got.length, g.pictures], [3, 0]);
+  next('SlashCmdList.TEAMBUILDER("pictures"); LISTED = true; wait(8)');
+  assert.deepEqual([g.got.length, g.pictures > 0], [3, true], '/tb pictures goes back to screenshots');
+  fs.rmSync(g.dir, { recursive: true });
+});
+
+test('the log: half a line waits, a damaged list is skipped, a new game starts over, an old file is ignored', () => {
+  const g = gameWithLog();
+  g.run('SlashCmdList.TEAMBUILDER("test"); wait(1)'); g.write();
+  const all = fs.readFileSync(g.file, 'utf8'), cut = all.indexOf('TeamBuilder 1.1') + 200, count = (text, how = 'writeFileSync') => { fs[how](g.file, text); g.tick(); return g.got.length; };
+  assert.equal(count(all.slice(0, cut)), 0);
+  assert.equal(count(all.slice(cut), 'appendFileSync'), 1);
+  assert.equal(count('new game\r\n'), 1);
+  assert.equal(count(all.replace(/(1\.1\/\d+ .{60})../, '$1ff'), 'appendFileSync'), 1, 'damaged');
+  assert.equal(count(all, 'appendFileSync'), 2);
+  fs.writeFileSync(g.file, all);
+  const old = [], fresh = [], minutes = (n) => () => Date.now() + n * 60_000;
+  createLogReader({ file: g.file, onText: (t) => old.push(t), now: minutes(5) })();
+  createLogReader({ file: g.file, onText: (t) => fresh.push(t) })();
+  assert.deepEqual([old.length, fresh.length], [0, 1]);
+  fs.rmSync(g.dir, { recursive: true });
 });

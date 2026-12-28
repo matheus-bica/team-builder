@@ -5,6 +5,7 @@ const path = require('node:path');
 const { parseMessage, parsePaste } = require('./message');
 const { createTracker } = require('./tracker');
 const { createWatcher } = require('./watcher');
+const { createLogReader } = require('./gamelog');
 const { createLookup, KEEP, DIFFICULTIES, findDungeon, sameDungeon, useDungeon } = require('./lookup');
 const { keyRecord, mergeRuns } = require('./record');
 const { teamStats } = require('./teams');
@@ -91,7 +92,7 @@ let panel = null; // what is open to the right of the list: 'player', 'me', 'set
 
 // ---- what the window shows
 
-let unread = []; // times of recent pictures without a readable code
+let unread = []; // times something from WoW could not be read
 let setup = settings.addonNews ?? ''; // what the last setup step answered
 save({ addonNews: undefined });
 const ADDON = path.join(__dirname, '..', 'addon', 'TeamBuilder'), addonDir = () => path.join(wowDir(), 'Interface', 'AddOns', 'TeamBuilder');
@@ -105,7 +106,7 @@ function status() {
     if (setup) return { level: 'idle', text: 'Addon installed', hint: 'Restart WoW if it is running, then list your key in the Group Finder.' };
   }
   // Your own screenshots land here too, but not three in a minute without anything from the addon.
-  if (unread.filter((at) => Date.now() - at < MINUTE).length > 2) return { level: 'error', text: 'WoW sends pictures, but the app cannot read them.' };
+  if (unread.filter((at) => Date.now() - at < MINUTE).length > 2) return { level: 'error', text: 'The app cannot read what WoW sends. Type /tb pictures in the game to send it another way.' };
   if (dungeonUnknown() && seasonTimer) return { level: 'error', text: 'Raider.IO did not answer. Logs follow when it does.' };
   return tracker.status(Date.now());
 }
@@ -416,16 +417,19 @@ function onText(text) {
   push();
 }
 
+const onUnread = () => { unread = [...unread.slice(-9), Date.now()]; push(); };
 function watch() {
   // Leftovers from while the app was closed are newer than lastActive, so they get cleaned up too.
-  tick = createWatcher({
-    dir: path.join(wowDir(), 'Screenshots'), since: settings.lastActive ?? Date.now(), onText, onUnread() { unread = [...unread.slice(-9), Date.now()]; push(); },
+  const readLog = createLogReader({ file: path.join(wowDir(), 'Logs', 'General.log'), onText, onUnread });
+  const readPictures = createWatcher({
+    dir: path.join(wowDir(), 'Screenshots'), since: settings.lastActive ?? Date.now(), onText, onUnread,
     load(file) {
       const full = nativeImage.createFromPath(file), size = full.getSize();
       const width = Math.min(size.width, 1100), height = Math.min(size.height, 1600); // the code is always in this corner
       return { bitmap: full.crop({ x: 0, y: 0, width, height }).toBitmap(), width, height };
     },
   });
+  tick = () => { readLog(); readPictures(); };
 }
 
 // ---- the window

@@ -23,7 +23,7 @@ The app finds new versions by itself and shows an **Update** button. Your key an
 
 ## How it works
 
-A WoW addon cannot talk to other programs. This one draws the applicant list as a small black and white pattern in the top-left corner, takes a screenshot of the game and hides it. The app reads the picture and deletes it. The names are only used to look the players up on Raider.IO and Warcraft Logs. Your key is stored encrypted on your computer.
+A WoW addon cannot talk to other programs. This one writes the applicant list to the game's own log file, `Logs/General.log`, and the app reads it there. If that does not work on your computer, `/tb pictures` sends it as a small black and white pattern in a screenshot instead, which the app reads and deletes. The names are only used to look the players up on Raider.IO and Warcraft Logs. Your key is stored encrypted on your computer.
 
 In the game: `/tb` shows the state, `/tb refresh` sends the list again, `/tb test` tests the connection, `/tb off` and `/tb on` pause it.
 

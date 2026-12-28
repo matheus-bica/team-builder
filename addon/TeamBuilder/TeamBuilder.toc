@@ -1,7 +1,7 @@
 ## Interface: 120107
 ## Title: Team Builder
-## Notes: Sends your Group Finder applicants to the Team Builder app through a screenshot.
-## Version: 1.3
+## Notes: Sends your Group Finder applicants to the Team Builder app.
+## Version: 1.4
 ## IconTexture: Interface\AddOns\TeamBuilder\icon
 ## SavedVariables: TeamBuilderDB
 ## OptionalDeps: RaiderIO
