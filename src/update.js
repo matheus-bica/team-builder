@@ -33,6 +33,9 @@ async function find({ fetch, version, electron, key = PUBLIC_KEY }) {
   return { version: update.version, files: update.files };
 }
 
+// Marks what came after `since`, the version before the last update. Without it (an app from before 1.6.0) only the newest is new.
+const markNew = (news, since) => news.map((n, i) => ({ ...n, isNew: since ? newer(n.version, since) : i === 0 }));
+
 // Writes everything next to the app first, so a full disk or a locked file leaves the working version alone.
 function install(dir, files) {
   const next = `${dir}.new`, old = `${dir}.old`;
@@ -59,4 +62,4 @@ function pack({ version, electron, files }, privateKey) {
   return JSON.stringify({ data: body.toString('base64'), signature: crypto.sign(null, body, privateKey).toString('base64') });
 }
 
-module.exports = { compareAddon, find, install, pack, newer, RELEASES };
+module.exports = { compareAddon, find, install, markNew, pack, newer, RELEASES };

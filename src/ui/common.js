@@ -132,6 +132,7 @@ function keepFocus(update) {
   const at = document.activeElement, place = at?.matches('button') ? alike(at).indexOf(at) : -1;
   update();
   if (place >= 0 && !at.isConnected) (alike(at)[place] ?? alike(at)[0])?.focus({ preventScroll: true });
+  else if (at?.isConnected && at !== document.activeElement) at.focus({ preventScroll: true }); // taken out and put back
 }
 
 // The game knows the score of this moment, Raider.IO can be hours behind.

@@ -4,7 +4,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { compareAddon, find, install, pack, newer } = require('../src/update');
+const { compareAddon, find, install, markNew, pack, newer } = require('../src/update');
 
 const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
 const key = publicKey.export({ format: 'der', type: 'spki' }).toString('base64'), b64 = (s) => Buffer.from(s).toString('base64');
@@ -16,6 +16,11 @@ test('update: only a newer version counts, and another Electron needs the full d
   assert.deepEqual(await look(pack(release(), privateKey)), { version: '1.2.0', files: { 'src/main.js': b64('new') } });
   assert.equal(await look(pack(release({ version: '1.1.0' }), privateKey)), null);
   assert.deepEqual(await look(pack(release({ electron: '46.0.0' }), privateKey)), { version: '1.2.0', files: null });
+});
+
+test('update: every version since the one before the update is marked new', () => {
+  const news = ['1.10.0', '1.9.0', '1.8.0'].map((version) => ({ version })), since = (v) => markNew(news, v).filter((n) => n.isNew).map((n) => n.version);
+  assert.deepEqual([since('1.8.0'), since('1.9.0'), since(undefined)], [['1.10.0', '1.9.0'], ['1.10.0'], ['1.10.0']]);
 });
 
 test('update: refuses another signature, a changed file and paths outside the app', async () => {

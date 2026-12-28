@@ -40,25 +40,55 @@ function showSettings(state) {
 
 const oldAddon = ({ addon }) => addon.folder && addon.installed && !addon.same;
 const versions = (from, to) => el('b', { class: 'num' }, to && to !== from ? `${from ?? 'old'} → ${to}` : from ?? 'old');
+// The pictures come from the release on GitHub, only when their version is open. Without internet the text still shows.
+const large = $('#large');
+large.onclick = () => large.close();
+function screenshot(version, name) {
+  const src = `https://github.com/matheus-bica/team-builder/releases/download/v${version}/${name.toLowerCase()}.png`, alt = `${name} version ${version}`;
+  const show = () => { Object.assign(large.querySelector('img'), { src, alt }); large.showModal(); };
+  return el('figure', {}, el('figcaption', { class: 'quiet' }, name), el('button', { 'aria-label': `${alt}, show larger`, onclick: show }, el('img', { loading: 'lazy', src, alt: '', onerror(e) { e.target.closest('button').replaceWith(el('p', { class: 'quiet' }, 'The picture could not be loaded.')); } })));
+}
+const madeOn = (date) => new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const changesIn = (n) => el('details', { class: n.isNew ? 'part new' : 'part', open: n.isNew },
+  el('summary', {}, el('b', { class: 'num' }, n.version), n.isNew ? el('span', { class: 'mark' }, 'New') : null, el('span', { class: 'quiet' }, madeOn(n.date))),
+  el('ul', {}, ...n.changes.map((text) => el('li', {}, text))),
+  n.pictures === false ? null : el('div', { class: 'shots' }, screenshot(n.version, 'Before'), screenshot(n.version, 'After')));
+
+const PER_PAGE = 5;
+let page = 0, drawn = null;
+function showVersions({ news }) {
+  if (drawn === page) return; // it only changes with the page, so what you opened stays open
+  drawn = page;
+  const pages = Math.ceil(news.length / PER_PAGE), turn = (by) => { page += by; showVersions({ news }); $('.versions').scrollTop = 0; $('.versions h2').focus(); };
+  $('.versions').replaceChildren(
+    el('h2', { tabindex: '-1' }, 'Versions'), el('p', { class: 'quiet' }, 'What changed in each version. The ones marked New came with your last update.'),
+    ...news.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map(changesIn),
+    pages > 1 ? el('nav', { class: 'choice', 'aria-label': 'Pages' }, el('button', { disabled: page === 0, onclick: () => turn(-1) }, 'Newer'), el('span', { class: 'quiet num' }, `Page ${page + 1} of ${pages}`), el('button', { disabled: page === pages - 1, onclick: () => turn(1) }, 'Older')) : '');
+}
+
+let changes = null; // made once, so the pictures stay while applicants come in
 function showUpdate(state) {
   const { update, addon, version } = state, old = oldAddon(state);
   const [title, text] = update ? ['Update available', update.download ? 'This one needs the full download. Your key and characters stay.' : 'The app closes and opens again. Your key and characters stay.']
     : old ? ['The addon is out of date', 'The addon in your game folder is not the one that belongs to this app.']
     : state.justUpdated ? ['Update finished', addon.installed ? 'Restart WoW if it is running, so it loads the new addon.' : 'Your key and characters are still here.'] : ['Everything is up to date', ''];
   const part = (name, ...rest) => el('section', { class: 'part' }, el('h3', {}, name), ...rest);
-  $('.updates').replaceChildren(
-    el('h2', {}, title), el('p', { class: 'quiet' }, text),
+  const parts = [
     part('App', versions(version, update?.version), el('p', { class: 'quiet' }, update ? 'A new version is ready.' : 'Up to date.')),
     part('Addon', !addon.folder || !addon.installed ? el('b', {}, 'Not installed') : versions(addon.version, old ? addon.next : null),
       el('p', { class: 'quiet', title: addon.dir }, !addon.folder ? 'The app cannot find your World of Warcraft folder.' : !addon.installed ? `It is not in your WoW folder.${update ? ' You can install it after the update.' : ''}` : old ? `Found in your WoW folder. ${update?.download ? 'The new app offers the new addon when you open it.' : update ? 'It is updated together with the app, because they only work well as a pair. Restart WoW afterwards.' : 'A new version is ready.'}` : 'Found in your WoW folder. Up to date.'),
       ...(!addon.folder ? [el('button', { onclick: () => api.pickFolder() }, 'Choose folder')]
         : !update && (!addon.installed || old) ? [el('button', { class: 'action', id: 'addonnow', onclick: () => api.installAddon() }, addon.installed ? 'Update addon' : 'Install addon')] : []),
-      addon.note && !update && !(state.justUpdated && addon.same) ? el('p', { class: 'note', role: 'status' }, addon.note) : null),
+      addon.note && !update && !(state.justUpdated && addon.same) ? el('p', { class: 'note', role: 'status' }, addon.note) : null)];
+  const news = update ? [] : [changes ??= el('div', {}, el('h3', {}, 'What changed'), ...state.news.filter((n) => n.isNew).map(changesIn), el('button', { onclick: () => api.openPanel('versions') }, 'All versions'))];
+  $('.updates').replaceChildren(
+    el('h2', {}, title), el('p', { class: 'quiet' }, text),
+    ...(old ? [...parts, ...news] : [...news, ...parts]), // something to do goes first
     ...(update ? [el('p', { class: 'choice' }, el('button', { class: 'action', id: 'updatenow', onclick: () => api.update() }, update.download ? 'Open the download page' : old ? 'Update app and addon' : 'Update app'), el('button', { onclick: () => api.openPanel(null) }, 'Later'))] : []),
     el('p', { class: 'bad', role: 'alert' }, update ? state.updateNote : ''));
 }
 
-let started = false;
+let started = false, before = null; // before: the panel that was open
 let shown = null, jumped = null;
 function showPlayer(state) {
   const player = facing(findPlayer(state, state.selected));
@@ -71,7 +101,7 @@ function showPlayer(state) {
   }
 }
 
-const PANELS = { update: showUpdate, player: showPlayer, me: showMine, settings: showSettings };
+const PANELS = { update: showUpdate, versions: showVersions, player: showPlayer, me: showMine, settings: showSettings };
 start((state) => keepFocus(() => {
   const { panel } = state, player = findPlayer(state, state.selected);
   document.body.classList.toggle('wide', Boolean(panel));
@@ -89,5 +119,8 @@ start((state) => keepFocus(() => {
   showRows(state);
   if (!started && !state.settings.hasKey) $('.settings').prepend($('#keypart')); // the first thing to do on a new computer
   started = true;
+  if (panel !== 'update' && panel !== 'versions') large.close(); // or it would cover the applicants
   PANELS[panel]?.(state);
+  if (panel === 'versions' && before !== panel) $('.versions h2').focus(); // the button that opened it is gone
+  before = panel;
 }));

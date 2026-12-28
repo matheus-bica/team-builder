@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src https://cdn.raiderio.net https://render.worldofwarcraft.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src https://cdn.raiderio.net https://render.worldofwarcraft.com https://github.com https://release-assets.githubusercontent.com">
 <title>Team Builder</title>
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="style.css">
@@ -53,6 +53,7 @@
         <div class="numbers"></div>
       </div>
       <div class="settings updates" data-part-of="update" hidden></div>
+      <div class="settings updates versions" data-part-of="versions" hidden></div>
       <div class="settings" data-part-of="settings" hidden>
         <h2>Ranking</h2>
         <p>What decides the order of applicants. Roles your group still needs always come first.</p>
@@ -96,11 +97,13 @@
         <h2>Updates</h2>
         <p id="version" class="quiet"></p>
         <button id="findupdate"></button>
+        <button data-panel="versions">Versions</button>
         <p id="updatenote" role="status" class="note"></p>
         <button class="link" id="quit">Quit Team Builder</button>
       </div>
     </section>
   </div>
+  <dialog id="large" aria-label="Larger picture"><button autofocus>Close</button><img alt=""></dialog>
   <script src="common.js"></script>
   <script src="list.js"></script>
   <script src="player.js"></script>

@@ -13,6 +13,7 @@ const { indexRuns, playedWith } = require('./together');
 const own = require('./own');
 const updates = require('./update');
 const { version } = require('../package.json');
+const NEWS = require('./news.json');
 const { DEFAULTS, RAID_DEFAULTS, rank, matches, openRoles } = require('./rank');
 
 const HOTKEY = 'CommandOrControl+Shift+L', MY_HOTKEY = 'CommandOrControl+Shift+Y';
@@ -88,14 +89,15 @@ let selected = null, jump = null, notice = null;
 const NO_FILTER = { roles: [], classes: [] };
 let filter = NO_FILTER, keyLevel = null; // keyLevel: set by hand, only for when WoW does not tell it
 let win, tick, hiddenByUser = false, wanted = false; // wanted: opened by hand, so it stays when the listing closes
-const justUpdated = settings.addonNews !== undefined; // the app was started by its own update
-let panel = justUpdated ? 'update' : null; // what is open to the right of the list: 'player', 'me', 'settings', 'update' or nothing
+const justUpdated = settings.addonNews !== undefined || Boolean(settings.version && settings.version !== version); // by its own update, or by a full download
+let panel = justUpdated ? 'update' : null; // what is open to the right of the list: 'player', 'me', 'settings', 'update', 'versions' or nothing
 
 // ---- what the window shows
 
 let unread = []; // times something from WoW could not be read
 let setup = settings.addonNews ?? ''; // what the last setup step answered
-save({ addonNews: undefined });
+save({ addonNews: undefined, ...(settings.version !== version && { version, updatedFrom: settings.version }) }); // also after a full download
+const news = updates.markNew(NEWS, settings.updatedFrom);
 const ADDON = path.join(__dirname, '..', 'addon', 'TeamBuilder'), addonDir = () => path.join(wowDir(), 'Interface', 'AddOns', 'TeamBuilder');
 // The app and the addon share one message format, so they are always updated together.
 function addonState() {
@@ -245,7 +247,7 @@ function view() {
     characters: (settings.characters ?? []).map((c) => ({ key: c.key, name: c.name, realm: c.realm, class: c.class, current: c.key === settings.me })),
     target, keyKnown: Boolean(detected), filter, status: status(addon), panel, open, region: tracker.current.region ?? settings.region ?? 'us', dungeon: here, dungeons, raid, selected, jump, notice,
     hotkey: process.platform === 'darwin' ? '⌘⇧L' : 'Ctrl+Shift+L',
-    update: update && { version: update.version, download: !update.files }, updateNote, addon, justUpdated, version,
+    update: update && { version: update.version, download: !update.files }, updateNote, addon, justUpdated, news: panel === 'update' || panel === 'versions' ? news : null, version,
     settings: { built: BUILT, wowDir: wowDir(), hasKey: Boolean(settings.wclSecret), raids: RAIDS, wclId: settings.wclId ?? '', weights: weights(), raidWeights: raidWeights(), used: lookup.used(), logsBack: lookup.logsBack() },
     // People who applied together are accepted together, so one match keeps the whole group.
     players: ranked(list.map((p) => ({ ...p, passes: passed.has(p.group) }))),
@@ -544,7 +546,7 @@ const handlers = {
   // A tab opens its part of the window. The open tab, or null, goes back to only the list.
   openPanel(name) {
     if (name === 'player' && !current(selected)) return;
-    if (name === null || ['player', 'me', 'settings', 'update'].includes(name)) setPanel(name === panel ? null : name);
+    if (name === null || ['player', 'me', 'settings', 'update', 'versions'].includes(name)) setPanel(name === panel ? null : name);
   },
   setView(key, healing) {
     if (!current(key)) return;
@@ -675,7 +677,7 @@ const handlers = {
     try { updates.install(path.join(__dirname, '..'), update.files); }
     catch (e) { updateNote = `Could not replace the files: ${e.message}`; return push(); }
     if (fs.existsSync(addonDir())) handlers.installAddon();
-    save({ addonNews: setup }); // said after the restart
+    save({ addonNews: setup, version }); // said after the restart
     app.relaunch();
     app.quit();
   },
@@ -698,7 +700,7 @@ app.on('will-quit', () => { globalShortcut.unregisterAll(); if (ownTimer) saveOw
 app.whenReady().then(() => {
   createWindow();
   if (process.platform === 'win32') createTray();
-  if (!settings.wclSecret) setPanel('settings'); // the one thing to set up
+  if (!settings.wclSecret && !panel) setPanel('settings'); // the one thing to set up
   win.once('ready-to-show', () => show());
   if (!globalShortcut.register(HOTKEY, toggle)) notice = 'The show and hide shortcut is taken by another app.';
   globalShortcut.register(MY_HOTKEY, toggleMine); // the tab also works when the shortcut is taken
