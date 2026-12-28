@@ -440,3 +440,5 @@ select:hover { background: #4b4338; }
 #large::backdrop { background: rgb(0 0 0 / .7); }
 #large img { display: block; max-width: calc(100vw - 40px); max-height: calc(100vh - 80px); margin-top: 8px; cursor: zoom-out; }
 .versions h2:focus { outline: none; } /* only focused so the keyboard starts here */
+
+#textsize { display: inline-flex; flex-wrap: wrap; }

@@ -12,6 +12,7 @@ const { teamStats } = require('./teams');
 const { indexRuns, playedWith } = require('./together');
 const own = require('./own');
 const updates = require('./update');
+const textSize = require('./textsize');
 const { version } = require('../package.json');
 const NEWS = require('./news.json');
 const { DEFAULTS, RAID_DEFAULTS, rank, matches, openRoles } = require('./rank');
@@ -248,6 +249,7 @@ function view() {
     target, keyKnown: Boolean(detected), filter, status: status(addon), panel, open, region: tracker.current.region ?? settings.region ?? 'us', dungeon: here, dungeons, raid, selected, jump, notice,
     hotkey: process.platform === 'darwin' ? '⌘⇧L' : 'Ctrl+Shift+L',
     update: update && { version: update.version, download: !update.files }, updateNote, addon, justUpdated, news: panel === 'update' || panel === 'versions' ? news : null, version,
+    textSize: { chosen: chosenSize(), now: win.webContents.getZoomFactor(), sizes: sizes() },
     settings: { built: BUILT, wowDir: wowDir(), hasKey: Boolean(settings.wclSecret), raids: RAIDS, wclId: settings.wclId ?? '', weights: weights(), raidWeights: raidWeights(), used: lookup.used(), logsBack: lookup.logsBack() },
     // People who applied together are accepted together, so one match keeps the whole group.
     players: ranked(list.map((p) => ({ ...p, passes: passed.has(p.group) }))),
@@ -448,7 +450,7 @@ function watch() {
 // ---- the window
 // One window that floats above the game. It shows the list, until a player or a tab opens on its right side. It keeps its size and place.
 
-const SIZE = { width: 1100, height: 780, minWidth: 1030, minHeight: 480 };
+const SIZE = { minWidth: textSize.LEAST.width, minHeight: textSize.LEAST.height };
 let mineOnly = false; // mineOnly: the shortcut opened it just for My parses
 
 // Moved and shrunk until it fits on the screen it is on.
@@ -458,10 +460,18 @@ function fit(bounds) {
   return { x: within(bounds.x, area.x, area.width - width), y: within(bounds.y, area.y, area.height - height), width, height };
 }
 
+// The text size is chosen in Settings, or 'auto'.
+const chosenSize = () => settings.textSize ?? 'auto';
+const sizes = () => textSize.sizesFor(screen.getDisplayMatching(win.getBounds()).workArea);
+function applyZoom() {
+  const zoom = textSize.zoomFor(win.getBounds(), chosenSize());
+  if (Math.abs(win.webContents.getZoomFactor() - zoom) > 0.001) { win.webContents.setZoomFactor(zoom); push(); }
+}
+
 function createWindow() {
   const saved = settings.overlayBounds && { ...settings.overlayBounds, ...settings.wideSize }; // wideSize: from when the list was smaller
   win = new BrowserWindow({
-    ...SIZE, ...(saved && fit({ ...saved, width: Math.max(SIZE.minWidth, saved.width), height: Math.max(SIZE.minHeight, saved.height) })),
+    ...SIZE, ...textSize.firstWindow(screen.getPrimaryDisplay().workArea), ...(saved && fit({ ...saved, width: Math.max(SIZE.minWidth, saved.width), height: Math.max(SIZE.minHeight, saved.height) })),
     title: 'Team Builder', show: false, frame: false, alwaysOnTop: true, fullscreenable: false, backgroundColor: '#1a1816',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
     ...(process.platform === 'darwin' ? { type: 'panel' } : {}), // a panel takes clicks without pulling WoW out of focus
@@ -470,6 +480,14 @@ function createWindow() {
   const remember = () => save({ overlayBounds: win.getNormalBounds(), wideSize: undefined });
   win.on('moved', remember);
   win.on('resized', remember);
+  win.on('resize', applyZoom);
+  win.webContents.on('did-finish-load', applyZoom);
+  win.webContents.on('before-input-event', (e, { type, key, control, meta, alt }) => { // as in a browser
+    const by = { '+': 1, '=': 1, '-': -1, 0: 0 }[key];
+    if (type !== 'keyDown' || alt || by === undefined || !(process.platform === 'darwin' ? meta : control)) return;
+    e.preventDefault();
+    handlers.setTextSize(by ? textSize.nextSize(sizes(), win.webContents.getZoomFactor(), by) : 'auto');
+  });
   win.on('focus', () => { hiddenByUser = false; raise(); }); // also a click on the taskbar
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); handlers.hide(); } });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -610,6 +628,13 @@ const handlers = {
   setWeight(kind, part, value) {
     if (!part) save({ weights: {}, raidWeights: {} });
     else if (part in DEFAULTS && [0, 1, 2, 4].includes(value)) save(kind === 'raidWeights' ? { raidWeights: { ...raidWeights(), [part]: value } } : { weights: { ...weights(), [part]: value } });
+    push();
+  },
+  setTextSize(size) {
+    if (size !== 'auto' && !sizes().includes(size)) return;
+    save({ textSize: size });
+    if (size !== 'auto') { const now = win.getBounds(); win.setBounds(fit({ ...now, ...textSize.windowFor(now, size) })); save({ overlayBounds: win.getNormalBounds() }); }
+    applyZoom();
     push();
   },
   setKeyRange(from, to) { [from, to] = [from, to].map((n) => Math.round(Number(n)) || null); keyRange = from && to && from > to ? { from: to, to: from } : { from, to }; push(); },

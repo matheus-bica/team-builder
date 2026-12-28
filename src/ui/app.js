@@ -13,6 +13,7 @@ const STEPS = [['Off', 0], ['Low', 1], ['Medium', 2], ['High', 4]];
 for (const [kind, parts] of Object.entries(PARTS)) $(`#${kind}`).append(...Object.entries(parts).map(([part, [name, note]]) => el('div', { role: 'group', 'aria-label': name },
   el('span', {}, name, el('small', { class: 'quiet' }, note)),
   el('span', { class: 'steps' }, ...STEPS.map(([text, value]) => el('button', { 'data-kind': kind, 'data-part': part, 'data-value': value, onclick: () => api.setWeight(kind, part, value) }, text))))));
+$('#textsize').append(...[['With the window', 'auto'], ...[1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4].map((size) => [`${size * 100}%`, size])].map(([text, size]) => el('button', { 'data-size': size, onclick: () => api.setTextSize(size) }, text)));
 $('#resetweights').onclick = () => api.setWeight();
 $('#install').onclick = async () => { $('#installed').textContent = await api.installAddon(); };
 $('#findupdate').onclick = () => (lastState.update ? api.openPanel('update') : api.update());
@@ -24,6 +25,12 @@ $('#testkey').onclick = () => api.testKey();
 
 function showSettings(state) {
   for (const b of document.querySelectorAll('[data-part]')) b.setAttribute('aria-pressed', state.settings[b.dataset.kind][b.dataset.part] === Number(b.dataset.value));
+  const { chosen, now, sizes } = state.textSize;
+  for (const b of document.querySelectorAll('[data-size]')) {
+    b.setAttribute('aria-pressed', b.dataset.size === String(chosen));
+    b.hidden = b.dataset.size !== 'auto' && !sizes.includes(Number(b.dataset.size)); // the others do not fit on this screen
+  }
+  $('#sizenote').textContent = `Now ${Math.round(now * 100)}%.${now < chosen - 0.01 ? ' The window is too small for the size you chose.' : ''} ${api.mac ? '⌘' : 'Ctrl'} and + or − changes it from anywhere, ${api.mac ? '⌘' : 'Ctrl'} and 0 follows the window again.`;
   $('#testkey').hidden = !state.settings.hasKey;
   $('#raidorder').hidden = !state.settings.raids;
   $('#keystate').textContent = state.settings.hasKey ? `A key is saved on this computer. ${Math.round(100 * state.settings.used)}% of this hour’s allowance used.` : 'No key yet. Without one you see scores and runs, but no parses or logs.';
