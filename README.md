@@ -19,7 +19,7 @@ Rather not install anything? [Team-Builder-Windows.zip](https://github.com/mathe
 
 ## Updates
 
-The app looks for new versions when it opens and every 15 minutes, and opens an **Update** screen, with the version you have and the new one, for the app and the addon. One button updates both, because they only work well as a pair. Restart WoW afterwards. Your key and characters stay.
+The app looks for new versions when it opens, when you list a key and every 15 minutes. It opens an **Update** screen, with the version you have and the new one, for the app and the addon. One button updates both, because they only work well as a pair. Restart WoW afterwards. Your key and characters stay.
 
 ## How it works
 

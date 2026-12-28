@@ -412,6 +412,7 @@ function onText(text) {
     if (panel === 'me') lookUpMe();
     return push();
   }
+  if (app.isPackaged && message.kind === 'LISTED' && (tracker.current.kind !== 'LISTED' || message.activity !== tracker.current.activity)) checkUpdate(); // a new key, not the same one sent again
   tracker.apply(message, Date.now());
   if (panel === 'player' && !current(selected)) setPanel(null); // they joined your group, so they are no longer listed
   if (message.kind === 'CLOSED') {
@@ -498,7 +499,7 @@ async function checkUpdate(byHand = false) {
   try {
     update = await updates.find({ fetch: (url, options) => net.fetch(url, { ...options, cache: 'no-store' }), version, electron: process.versions.electron });
     updateNote = update ? '' : 'You have the latest version.';
-    if (update && (byHand || (!panel && update.version !== before))) setPanel('update'); // once by itself, and not over something you are reading
+    if (update && (byHand || (!panel && tracker.current.kind !== 'LISTED' && update.version !== before))) setPanel('update'); // once by itself, and not over something you are reading or next to applicants
   } catch (e) { if (byHand) updateNote = `${e.message}. Try again later.`; }
   push();
 }
