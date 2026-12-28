@@ -42,10 +42,11 @@ const oldAddon = ({ addon }) => addon.folder && addon.installed && !addon.same;
 const versions = (from, to) => el('b', { class: 'num' }, to && to !== from ? `${from ?? 'old'} → ${to}` : from ?? 'old');
 // The pictures come from the release on GitHub, only when their version is open. Without them only the text shows.
 const large = $('#large');
-large.onclick = () => large.close();
+let opened = 0;
+large.onclick = () => { if (Date.now() - opened > 500) large.close(); }; // the second click of a double click would close it again
 function screenshot(version, name) {
   const src = `https://github.com/matheus-bica/team-builder/releases/download/v${version}/${name.toLowerCase()}.png`, alt = `${name} version ${version}`;
-  const show = () => { Object.assign(large.querySelector('img'), { src, alt }); large.showModal(); };
+  const show = () => { Object.assign(large.querySelector('img'), { src, alt }); large.showModal(); opened = Date.now(); };
   return el('figure', {}, el('figcaption', { class: 'quiet' }, name), el('button', { 'aria-label': `${alt}, show larger`, onclick: show }, el('img', { loading: 'lazy', src, alt: '', onerror(e) { e.target.closest('.shots')?.remove(); } })));
 }
 const madeOn = (date) => new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

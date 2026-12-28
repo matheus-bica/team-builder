@@ -1,6 +1,6 @@
 // Publishes the version in package.json on GitHub, where the running apps find it: npm run release
 // What changed is the first entry of src/news.json, which the app also shows after the update. Its pictures are docs/pictures/<version>/before.png and after.png,
-// with made-up players only. Nothing to see in this version? Put "pictures": false in the entry.
+// with made-up players only and a red box around the change (scripts/mark.js). Nothing to see in this version? Put "pictures": false in the entry.
 // It is first tried on a real Windows at GitHub, and only becomes the latest version when that works.
 // Needs `gh auth login` and .update-key.pem, the private half of the key in src/update.js. Losing that file means nobody can update by button.
 import { execFileSync } from 'node:child_process';
