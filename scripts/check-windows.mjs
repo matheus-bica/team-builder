@@ -79,7 +79,7 @@ fs.writeFileSync(about, fs.readFileSync(about, 'utf8').replace(/"version": "[^"]
 const toc = path.join(wow, 'Interface', 'AddOns', 'TeamBuilder', 'TeamBuilder.toc');
 fs.writeFileSync(toc, 'old');
 start();
-const found = await until('update', 'api.state().then((s) => s.update?.version)', Boolean);
+const found = await until('update', 'api.state().then((s) => s.update?.version)', (v) => /^\d+\.\d+\.\d+$/.test(v)); // not the error from before it has started
 await until('the update screen opens by itself', 'document.querySelector("#updatenow")?.textContent', (v) => v === 'Update app and addon');
 await js('document.querySelector("#updatenow").click()').catch(() => {});
 const after = await until('updated', 'api.state().then((s) => s.version)', (v) => v === found);
