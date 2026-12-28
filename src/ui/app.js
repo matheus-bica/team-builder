@@ -64,6 +64,7 @@ start((state) => {
   $('#update').title = state.updateNote;
   $('#hide').title = `Show or hide with ${state.hotkey}`;
   showStatus(state);
+  showListedKey(state);
   showFilters(state);
   showRows(state);
   if (!started && !state.settings.hasKey) $('.settings').prepend($('#keypart')); // the first thing to do on a new computer

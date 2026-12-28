@@ -4,20 +4,53 @@ LISTED, HIDE, BROKEN, N, SHOTS = false, false, false, 0, 0
 local now, timers, ticker, frames, SECRET = 100, {}, nil, {}, {}
 local methods = {
     CreateTexture = function(s, _, layer) local t = NewObject(); t.layer = layer; s.kids[#s.kids + 1] = t; return t end,
-    Show = function(s) s.shown = true end, Hide = function(s) s.shown = false end,
-    SetPoint = function(s, _, _, _, x, y) s.x, s.y = x, y end,
+    CreateFontString = function() return NewObject() end,
+    Show = function(s) s.shown = true end,
+    Hide = function(s)
+        local wasShown = s.shown
+        s.shown = false
+        if wasShown and s.scripts.OnHide then s.scripts.OnHide(s) end
+    end,
+    SetShown = function(s, shown) if shown then s:Show() else s:Hide() end end,
+    SetPoint = function(s, point, target, relativePoint, x, y)
+        s.point, s.target, s.relativePoint, s.x, s.y = point, target, relativePoint, x, y
+    end,
+    GetPoint = function(s) return s.point, s.target, s.relativePoint, s.x, s.y end,
     SetSize = function(s, w, h) s.w, s.h = w, h end,
-    SetScript = function(s, _, fn) s.fn = fn end,
+    SetScript = function(s, script, fn) s.scripts[script] = fn end,
+    EnableMouse = function(s, enabled) s.mouseEnabled = enabled end,
+    SetChecked = function(s, checked) s.checked = checked end,
+    GetChecked = function(s) return s.checked end,
+    StartMoving = function(s) s.moving = true end,
+    StopMovingOrSizing = function(s) s.moving = false end,
+    SetValue = function(s, value)
+        s.value = value
+        if s.scripts.OnValueChanged then s.scripts.OnValueChanged(s, value) end
+    end,
 }
 function NewObject()
-    return setmetatable({ shown = true, kids = {} }, { __index = function(_, k)
+    return setmetatable({ shown = true, kids = {}, scripts = {} }, { __index = function(_, k)
         if k == "TitleText" then return NewObject() end
         return methods[k] or (k:match("^%u") and function() end) or nil
     end })
 end
 UIParent = NewObject()
-function CreateFrame() local f = NewObject(); frames[#frames + 1] = f; return f end
-function fire(event, arg) for _, f in ipairs(frames) do if f.fn then f.fn(f, event, arg) end end end
+function CreateFrame(_, name)
+    local f = NewObject()
+    frames[#frames + 1] = f
+    if name then _G[name] = f end
+    return f
+end
+function fire(event, arg)
+    for _, f in ipairs(frames) do
+        if f.scripts.OnEvent then f.scripts.OnEvent(f, event, arg) end
+    end
+end
+Settings = {
+    RegisterCanvasLayoutCategory = function(_, name) return { GetID = function() return name end } end,
+    RegisterAddOnCategory = function() end,
+    OpenToCategory = function(id) OPEN_SETTINGS = id end,
+}
 function GetPhysicalScreenSize() return 2560, 1440 end
 function GetTime() return now end
 function GetNormalizedRealmName() return "Stormrage" end

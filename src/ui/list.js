@@ -18,16 +18,17 @@ classes.onclick = () => {
   document.body.classList.toggle('picking', !picker.hidden);
   classes.setAttribute('aria-expanded', !picker.hidden);
 };
-// Without a known key level, start from the best key anyone did here.
-const step = (by) => api.setKey(lastState.target ? lastState.target + by : Math.max(10, ...lastState.players.map((p) => p.bestHere?.level ?? 0)));
-$('#lower').onclick = () => step(-1);
-$('#higher').onclick = () => step(1);
+function showListedKey({ listedKey, listedLevel }) {
+  $('.listed-key').hidden = !listedKey;
+  $('#listed-dungeon').textContent = listedKey ?? '';
+  const level = $('#target'), value = listedLevel ? `+${listedLevel}` : '';
+  level.hidden = !value;
+  if (level.textContent !== value) level.textContent = value;
+}
 
-function showFilters({ filter, target, dungeon }) {
+function showFilters({ filter }) {
   for (const b of document.querySelectorAll('[data-role], [data-class]')) b.setAttribute('aria-pressed', filter.roles.includes(b.dataset.role) || filter.classes.includes(b.dataset.class));
   const names = filter.classes.map((c) => { const [id, ...spec] = c.split(' '); return `${spec.join(' ')} ${SPECS[id][0]}`.trim(); });
   classes.textContent = names.length > 2 ? `${names.length} classes or specs` : names.join(', ') || 'Class or spec';
   classes.setAttribute('aria-pressed', names.length > 0);
-  $('#yourkey').hidden = !dungeon;
-  $('#target').textContent = target ? `Your key +${target}` : 'Set key level';
 }

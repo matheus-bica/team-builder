@@ -21,10 +21,13 @@
   </header>
   <div class="columns">
     <section class="list" aria-label="Applicants">
+      <section class="listed-key" aria-labelledby="listed-dungeon" hidden>
+        <h2 id="listed-dungeon"></h2>
+        <span class="key-level" id="target" aria-live="polite"></span>
+      </section>
       <div class="filters">
         <button data-role="TANK">Tank</button><button data-role="HEALER">Healer</button><button data-role="DAMAGER">DPS</button>
         <button id="classes" aria-expanded="false">Class or spec</button>
-        <span class="key" id="yourkey" title="Applicants are ranked for this key level"><button id="lower" aria-label="Lower key level">−</button><span id="target"></span><button id="higher" aria-label="Higher key level">+</button></span>
       </div>
       <section class="picker" hidden></section>
       <main class="rows"></main>

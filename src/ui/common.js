@@ -180,7 +180,7 @@ function row(player, state) {
 function showStatus(state) {
   const node = document.querySelector('.status');
   const waiting = !state.players.length && !state.left.length; // the list itself says it then
-  node.textContent = waiting ? 'Team Builder' : state.status.text + (state.status.level !== 'ok' ? '' : state.raid ? ` for ${state.raid.name}, ${state.raid.difficulty.name}` : state.dungeon ? ` for ${state.dungeon}` : '');
+  node.textContent = waiting ? 'Team Builder' : state.status.text + (state.status.level === 'ok' && state.raid ? ` for ${state.raid.name}, ${state.raid.difficulty.name}` : '');
   node.dataset.level = waiting ? 'ok' : state.status.level;
 }
 

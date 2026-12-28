@@ -29,7 +29,7 @@ if (process.versions.electron) {
   require('node:os').release = () => '10.0.26100';
   require('../src/watcher').createWatcher = (options) => { onText = options.onText; return () => {}; };
   require('../src/main');
-  const list = () => onText('LISTED\t1\t1\t0\t1\tMurder Row (Mythic Keystone)\t0\t1\t0\n1\tBob-Stormrage\tMAGE\tDAMAGER\t330\t3000\tFrost');
+  const list = () => onText('LISTED\t1\t1\t0\t1\tMurder Row (Mythic Keystone)\t0\t1\t17\n1\tBob-Stormrage\tMAGE\tDAMAGER\t330\t3000\tFrost');
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   app.whenReady().then(async () => {
     const [win] = BrowserWindow.getAllWindows(), js = (code) => win.webContents.executeJavaScript(code), until = async (code) => { for (let i = 0; i < 50 && !await js(code); i++) await wait(100); };
@@ -48,6 +48,16 @@ if (process.versions.electron) {
     const tested = [];
     for (const good of [false, true]) { keyWorks = good; await js('document.querySelector("#testkey").click()'); await wait(150); tested.push(await js('document.querySelector("#notice").textContent')); }
     if (process.env.TB_SHOT) fs.writeFileSync(`${process.env.TB_SHOT}.key.png`, (await win.webContents.capturePage()).toPNG());
+    onText('LISTED\t1\t0\t0\t1\tMurder Row (Mythic Keystone)\t0\t1\t17');
+    await until('!document.querySelector(".listed-key").hidden');
+    const visibleKey = await js('["#listed-dungeon", "#target"].map((s) => document.querySelector(s).textContent)');
+    visibleKey.push(await js('document.querySelectorAll(".listed-key button").length'));
+    onText('LISTED\t1\t0\t0\t1\tMurder Row (Mythic Keystone)\t0\t1\t18');
+    await until('document.querySelector("#target").textContent === "+18"');
+    visibleKey.push(await js('document.querySelector("#target").textContent'));
+    onText('LISTED\t1\t0\t0\t1\tMurder Row (Mythic Keystone)\t0\t1\t0');
+    await until('document.querySelector("#target").hidden');
+    visibleKey.push(await js('!document.querySelector(".listed-key").hidden && document.querySelector("#target").hidden'));
     list();
     await wait(800);
     await js('api.select("bob-stormrage")');
@@ -61,7 +71,7 @@ if (process.versions.electron) {
     onText('CLOSED\t2\t0\t0\t1\t');
     const closed = place;
     list();
-    console.log(`RESULT ${JSON.stringify({ steps, copied, saved, tested, before, asked, loadAll, load, closed, again: place })}`);
+    console.log(`RESULT ${JSON.stringify({ steps, copied, saved, tested, visibleKey, before, asked, loadAll, load, closed, again: place })}`);
     app.exit();
   }).catch((e) => { console.log(e); app.exit(1); });
 } else {
@@ -74,7 +84,7 @@ if (process.versions.electron) {
       assert.deepEqual(JSON.parse(/RESULT (.*)/.exec(out)?.[1] ?? JSON.stringify(out)), {
         steps: ['Where is WoW installed?,Choose folder', 'Where is WoW installed?,Choose folder', 'Add the addon to WoW,Install addon', 'Addon installed,', 'Update the addon,Update addon'], copied: true, saved: [false, false, true],
         tested: ['The test failed. Warcraft Logs rejected the API key. Paste the client ID and the client secret again.', 'The key works. 3% of this hour’s allowance used.'],
-        before: 0, asked: 1, loadAll: 'Load all (2 points)', load: 2, closed: 'taskbar', again: 'shown' });
+        visibleKey: ['Murder Row', '+17', 0, '+18', true], before: 0, asked: 1, loadAll: 'Load all (2 points)', load: 2, closed: 'taskbar', again: 'shown' });
     } finally { fs.rmSync(data, { recursive: true, force: true }); }
   });
 }

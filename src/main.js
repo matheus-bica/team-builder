@@ -85,7 +85,7 @@ function forgetOtherRole(key, role) {
 
 let selected = null, jump = null, notice = null;
 const NO_FILTER = { roles: [], classes: [] };
-let filter = NO_FILTER, keyLevel = null; // keyLevel: set by hand, for when it is not your own key
+let filter = NO_FILTER;
 let win, tick, hiddenByUser = false, wanted = false; // wanted: opened by hand, so it stays when the listing closes
 let panel = null; // what is open to the right of the list: 'player', 'me', 'settings' or nothing
 
@@ -210,7 +210,11 @@ function viewMine(player, show) {
 }
 
 function view() {
-  const { players, team, left } = tracker.current, raid = listedRaid(), here = listedDungeon();
+  const { players, team, left, activity, difficulty, keyLevel: reportedLevel } = tracker.current;
+  const raid = listedRaid(), here = listedDungeon();
+  const mythicSuffix = /\s*\(Mythic Keystone\)$/i;
+  const listedKey = here ?? (!raid && activity && (reportedLevel || difficulty === 8 || mythicSuffix.test(activity))
+    ? activity.replace(mythicSuffix, '') : null);
   const show = (p) => {
     const found = results.get(p.key) ?? {}, rio = found.rio?.data;
     const done = raid && rio?.progress[raid.slug], { shown, record } = historyOf(p.key);
@@ -224,7 +228,8 @@ function view() {
       history: shown, record, together: togetherWith(p.key),
     };
   };
-  const target = here ? keyLevel ?? tracker.current.keyLevel ?? null : null;
+  const listedLevel = listedKey ? reportedLevel ?? null : null;
+  const target = here ? listedLevel : null;
   const list = players.map(show), passed = new Set(list.filter((p) => matches(p, filter)).map((p) => p.group));
   const open = raid ? null : openRoles(team.length ? team : [tracker.current.me ?? {}]);
   const ranked = (all) => { const ranks = rank(all, { here, target, raid, weights: raid ? raidWeights() : weights() }); return all.map((p) => ({ ...p, rank: ranks.get(p.key) })); };
@@ -232,7 +237,7 @@ function view() {
   return {
     me: my ? viewMine(my, (p) => ({ ...ranked([show(p)])[0] })) : null,
     characters: (settings.characters ?? []).map((c) => ({ key: c.key, name: c.name, realm: c.realm, class: c.class, current: c.key === settings.me })),
-    target, filter, status: status(), panel, open, region: tracker.current.region ?? settings.region ?? 'us', dungeon: here, dungeons, raid, selected, jump, notice,
+    target, listedKey, listedLevel, filter, status: status(), panel, open, region: tracker.current.region ?? settings.region ?? 'us', dungeon: here, dungeons, raid, selected, jump, notice,
     hotkey: process.platform === 'darwin' ? '⌘⇧L' : 'Ctrl+Shift+L',
     update: update && { version: update.version }, updateNote, version,
     settings: { built: BUILT, wowDir: wowDir(), hasKey: Boolean(settings.wclSecret), raids: RAIDS, wclId: settings.wclId ?? '', weights: weights(), raidWeights: raidWeights(), used: lookup.used(), logsBack: lookup.logsBack() },
@@ -406,7 +411,6 @@ function onText(text) {
   if (message.kind === 'CLOSED') {
     hiddenByUser = false;
     filter = NO_FILTER; // a forgotten filter must not hide people in the next group
-    keyLevel = null;
     // the lookup cache still holds recent answers
     for (const key of results.keys()) if (!key.startsWith('me ')) { results.delete(key); remembered.delete(`history ${key}`); remembered.delete(`with ${key}`); remembered.delete(`history alt ${key}`); views.delete(key); }
     if (panel === 'player' && !current(selected)) setPanel(null);
@@ -429,9 +433,10 @@ function watch() {
 }
 
 // ---- the window
-// One window that floats above the game. It shows the list, until a player or a tab opens on its right side. It keeps its size and place.
+// One window for the list, with a side panel for player details and tabs.
 
 const SIZE = { width: 1100, height: 780, minWidth: 1030, minHeight: 480 };
+const floatingWindow = process.platform !== 'win32';
 let mineOnly = false; // mineOnly: the shortcut opened it just for My parses
 
 // Moved and shrunk until it fits on the screen it is on.
@@ -445,7 +450,7 @@ function createWindow() {
   const saved = settings.overlayBounds && { ...settings.overlayBounds, ...settings.wideSize }; // wideSize: from when the list was smaller
   win = new BrowserWindow({
     ...SIZE, ...(saved && fit({ ...saved, width: Math.max(SIZE.minWidth, saved.width), height: Math.max(SIZE.minHeight, saved.height) })),
-    title: 'Team Builder', show: false, frame: false, alwaysOnTop: true, fullscreenable: false, backgroundColor: '#1a1816',
+    title: 'Team Builder', show: false, frame: false, alwaysOnTop: floatingWindow, fullscreenable: false, backgroundColor: '#1a1816',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
     ...(process.platform === 'darwin' ? { type: 'panel' } : {}), // a panel takes clicks without pulling WoW out of focus
   });
@@ -453,17 +458,25 @@ function createWindow() {
   const remember = () => save({ overlayBounds: win.getNormalBounds(), wideSize: undefined });
   win.on('moved', remember);
   win.on('resized', remember);
-  win.on('focus', () => { hiddenByUser = false; raise(); }); // also a click on the taskbar
+  win.on('focus', () => {
+    hiddenByUser = false;
+    if (floatingWindow && !win.isAlwaysOnTop()) win.setAlwaysOnTop(true, 'screen-saver');
+  });
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); handlers.hide(); } });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.loadFile(path.join(__dirname, 'ui', 'app.html'));
 }
 
-const raise = () => { if (!win.isAlwaysOnTop()) win.setAlwaysOnTop(true, 'screen-saver'); };
-function show() {
+function show(activate = false) {
   hiddenByUser = false;
-  win.setAlwaysOnTop(true, 'screen-saver');
+  if (!floatingWindow && activate) {
+    if (win.isMinimized()) win.restore();
+    win.show();
+    return;
+  }
+  if (floatingWindow) win.setAlwaysOnTop(true, 'screen-saver');
+  else if (onScreen()) return; // applicant updates should leave an open window where it is
   win.showInactive();
   if (win.isMinimized()) win.restore();
 }
@@ -493,9 +506,10 @@ function createTray() {
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'icon.ico')));
   tray.setToolTip('Team Builder');
   tray.on('click', toggle);
-  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Team Builder', click() { show(); wanted = true; } }, { label: 'Quit', click: () => app.quit() }]));
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Team Builder', click() { show(true); wanted = true; } }, { label: 'Quit', click: () => app.quit() }]));
 }
 const onScreen = () => win.isVisible() && !win.isMinimized();
+const isInFront = () => onScreen() && (floatingWindow ? win.isAlwaysOnTop() : win.isFocused());
 
 function setPanel(next) {
   if (next === panel) return;
@@ -507,14 +521,14 @@ function setPanel(next) {
 }
 
 function toggle() {
-  if (onScreen() && win.isAlwaysOnTop()) handlers.hide();
-  else { show(); wanted = true; }
+  if (isInFront()) handlers.hide();
+  else { show(true); wanted = true; }
 }
 function toggleMine() {
-  if (onScreen() && win.isAlwaysOnTop() && panel === 'me') { if (mineOnly) handlers.hide(); else setPanel(null); return; }
+  if (isInFront() && panel === 'me') { if (mineOnly) handlers.hide(); else setPanel(null); return; }
   mineOnly = !onScreen();
   setPanel('me');
-  show();
+  show(true);
 }
 
 // ---- requests from the window
@@ -603,7 +617,6 @@ const handlers = {
     push();
   },
   setTeamsFrom(level) { teamsFrom = Math.max(2, Math.min(40, Math.round(Number(level)) || 2)); push(); },
-  setKey(level) { keyLevel = Math.max(2, Math.min(40, Math.round(Number(level)) || 2)); push(); },
   paste(text) {
     const players = parsePaste(String(text));
     notice = players.length ? null : 'No names found. Paste one Name-Realm per line.';
@@ -673,15 +686,15 @@ const handlers = {
   open(url) {
     const { protocol, hostname } = new URL(url);
     if (protocol === 'https:' && /(^|\.)(raider\.io|raiderio\.com|warcraftlogs\.com)$/.test(hostname)) {
-      win.setAlwaysOnTop(false); // or it would cover the page. The next click on it, or the shortcut, puts it back on top
+      if (floatingWindow) win.setAlwaysOnTop(false); // leave the linked page visible until Team Builder is used again
       shell.openExternal(url);
     }
   },
 };
 for (const [name, handle] of Object.entries(handlers)) ipcMain.handle(name, (_event, ...args) => handle(...args));
 
-app.on('second-instance', () => show());
-app.on('activate', () => show());
+app.on('second-instance', () => show(true));
+app.on('activate', () => show(true));
 let quitting = false;
 app.on('before-quit', () => { quitting = true; });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); if (ownTimer) saveOwn(); if (answersTimer) saveAnswers(); if (tick) save({ lastActive: Date.now() }); });
@@ -690,7 +703,7 @@ app.whenReady().then(() => {
   createWindow();
   if (process.platform === 'win32') createTray();
   if (!settings.wclSecret) setPanel('settings'); // the one thing to set up
-  win.once('ready-to-show', () => show());
+  win.once('ready-to-show', () => show(true));
   if (!globalShortcut.register(HOTKEY, toggle)) notice = 'The show and hide shortcut is taken by another app.';
   globalShortcut.register(MY_HOTKEY, toggleMine); // the tab also works when the shortcut is taken
   watch();

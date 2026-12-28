@@ -25,7 +25,7 @@ async function until(what, code, good) {
 }
 const VERSION = 'document.querySelector("#version")?.textContent';
 
-// What Windows uses to decide about a taskbar button: a visible window without an owner that is not a tool window.
+// Check the taskbar button and the native always-on-top style of the visible window.
 const WINDOW = `
 Add-Type @'
 using System; using System.Text; using System.Runtime.InteropServices;
@@ -38,7 +38,12 @@ public class W {
   [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint c);
   [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
   public static string Look() { string r = "none"; EnumWindows((h, l) => { var s = new StringBuilder(99); GetWindowText(h, s, 99);
-    if (s.ToString() == "Team Builder" && IsWindowVisible(h)) r = (GetWindow(h, 4) == IntPtr.Zero && (GetWindowLong(h, -20) & 0x80) == 0 ? "button" : "no button") + (IsIconic(h) ? ", minimized" : ", open"); return true; }, IntPtr.Zero); return r; }
+    if (s.ToString() == "Team Builder" && IsWindowVisible(h)) {
+      int style = GetWindowLong(h, -20);
+      r = (GetWindow(h, 4) == IntPtr.Zero && (style & 0x80) == 0 ? "button" : "no button")
+        + (IsIconic(h) ? ", minimized" : ", open") + ((style & 0x08) != 0 ? ", always on top" : "");
+    }
+    return true; }, IntPtr.Zero); return r; }
 }
 '@
 [W]::Look()`;
@@ -62,6 +67,7 @@ assert.ok(!fs.readFileSync(path.join(data, 'settings.json'), 'utf8').includes('a
 ok('the key is stored encrypted');
 
 assert.equal(look(), 'button, open');
+ok('the app opens as a normal window');
 await js('document.querySelector("#hide").click()');
 await wait(1500);
 assert.equal(look(), 'button, minimized');
@@ -69,7 +75,7 @@ ok('Hide keeps the button in the taskbar');
 execFileSync(exe, [`--user-data-dir=${data}`]); // opening it again shows the running one
 await wait(1500);
 assert.equal(look(), 'button, open');
-ok('opening it again brings the window back');
+ok('opening it again brings back a normal window');
 
 // An older version finds the published one, replaces itself and the addon, and still has the key.
 stop();
