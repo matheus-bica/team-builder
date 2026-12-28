@@ -55,7 +55,25 @@ Players can hide their logs. The app then says so, and shows only what Raider.IO
 
 ### How the list gets from the game to the app
 
-A WoW addon cannot talk to other programs. This one writes the applicant list to the game's own log file, `Logs/General.log`, and the app reads it there. If that does not work on your computer, `/tb pictures` sends it as a small black and white pattern in a screenshot instead, which the app reads and deletes. The names are only used to look the players up on Raider.IO and Warcraft Logs. Your key is stored encrypted on your computer.
+A WoW addon cannot use the internet or talk to other programs. So the addon writes the list into a file, and the app reads that file:
+
+```
+Group Finder → addon → WoW's log file → app → Raider.IO and Warcraft Logs
+```
+
+1. **The addon collects the list** when someone applies, leaves or is invited: names, class, spec, role, item level and score, plus your group, the dungeon and key you listed, and your own character. If you use the Raider.IO addon, it adds the score of each player's main.
+2. **It writes the list to the game's log**, `_retail_/Logs/General.log`, with WoW's own `C_Log.LogMessage`. The text is written as hexadecimal numbers (`0-9`, `a-f`), so names in any alphabet arrive intact, and cut into numbered lines of up to 900 characters.
+3. **It adds 72 lines of dashes.** WoW keeps its log in memory until there is about 32 KB of it, so these push the list out to the file right away.
+4. **The app follows the file** and reads only what is new. It puts the numbered lines together and checks the length and a checksum. A damaged or incomplete list is ignored. The app never changes this file.
+5. **The app looks the players up** on Raider.IO and Warcraft Logs, and shows them.
+
+The addon sends at most one list every 2 seconds, and repeats it every minute while your key is listed, so the app knows it is still right. Nothing goes back from the app to the game.
+
+**If the log does not work on your computer,** type `/tb pictures`. The addon then draws the same list as a small black and white pattern in the corner of the screen and takes a screenshot. The app reads the pattern and deletes that screenshot. Your other screenshots are never touched. Type it again to go back to the log.
+
+**Privacy:** player names are only used to look them up on Raider.IO and Warcraft Logs. Your Warcraft Logs key is stored encrypted on your computer.
+
+The code is in [TeamBuilder.lua](addon/TeamBuilder/TeamBuilder.lua) (sends), [gamelog.js](src/gamelog.js) (follows the log), [watcher.js](src/watcher.js) (screenshots) and [message.js](src/message.js) (checks and reads the list).
 
 ### Commands in the game
 
