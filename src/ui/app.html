@@ -7,7 +7,10 @@
 <link rel="stylesheet" href="style.css">
 <body>
   <header class="bar">
-    <span class="status" role="status"></span>
+    <div class="listed">
+      <span class="status" role="status"></span>
+      <span id="yourkey"><button id="lower" aria-label="Lower key level">−</button><span id="target" role="status"></span><button id="higher" aria-label="Higher key level">+</button></span>
+    </div>
     <span id="trouble" class="quiet"></span>
     <button class="action" id="update" data-panel="update" hidden></button>
     <nav class="tabs" aria-label="Open next to the list">
@@ -23,7 +26,6 @@
       <div class="filters">
         <span class="group" role="group" aria-label="Show only these roles"><button data-role="TANK">Tank</button><button data-role="HEALER">Healer</button><button data-role="DAMAGER">DPS</button></span>
         <button id="classes" aria-expanded="false" title="Show only some classes or specs, from those who applied">Class or spec</button>
-        <span class="key" id="yourkey"><button id="lower" aria-label="Lower key level">−</button><span id="target" role="status"></span><button id="higher" aria-label="Higher key level">+</button></span>
         <button id="slim" aria-pressed="false" title="Shorter rows, to see more applicants at once">Slim</button>
       </div>
       <section class="picker" hidden></section>

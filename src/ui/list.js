@@ -37,9 +37,7 @@ function showFilters({ filter, target, keyKnown, dungeon, players }) {
   classes.textContent = names.length > 2 ? `${names.length} classes or specs` : names.join(', ') || 'Class or spec';
   classes.title = names.join(', ') || 'Show only some classes or specs, from those who applied';
   classes.setAttribute('aria-pressed', names.length > 0);
-  $('#yourkey').hidden = !dungeon;
-  $('#yourkey').classList.toggle('known', keyKnown);
-  $('#lower').hidden = $('#higher').hidden = keyKnown;
-  $('#target').textContent = keyKnown ? `Your key +${target}` : target ? `Key +${target}` : 'Set key';
-  $('#yourkey').title = keyKnown ? 'Applicants are compared with this level' : 'WoW did not tell the level, for example because it is someone else’s key. Set it here to compare applicants with it';
+  $('#yourkey').hidden = !dungeon || keyKnown; // your own key is in the title
+  $('#target').textContent = target ? `Key +${target}` : 'Set key';
+  $('#yourkey').title = 'WoW did not tell the level, for example because it is someone else’s key. Set it here to compare applicants with it';
 }

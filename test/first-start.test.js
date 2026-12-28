@@ -62,7 +62,7 @@ if (process.versions.electron) {
     const closed = place;
     list();
     // The level of your own key comes from WoW. Only without it there is something to set.
-    const key = async () => { await wait(300); return js('[document.querySelector("#target").textContent, document.querySelector("#lower").hidden].join()'); }, keys = [await key()];
+    const key = async () => { await wait(300); return js('[document.querySelector(".status b").textContent, document.querySelector("#yourkey").hidden ? "nothing to set" : document.querySelector("#target").textContent].join()'); }, keys = [await key()];
     await js('document.querySelector("#higher").click()'); keys.push(await key());
     onText('LISTED\t3\t1\t0\t1\tMurder Row (Mythic Keystone)\t0\t1\t16\n1\tBob-Stormrage\tMAGE\tDAMAGER\t330\t3000\tFrost'); keys.push(await key());
     console.log(`RESULT ${JSON.stringify({ keys, steps, copied, saved, tested, before, asked, loadAll, load, closed, again: place })}`);
@@ -78,7 +78,7 @@ if (process.versions.electron) {
       assert.deepEqual(JSON.parse(/RESULT (.*)/.exec(out)?.[1] ?? JSON.stringify(out)), {
         steps: ['Where is WoW installed?,Choose folder', 'Where is WoW installed?,Choose folder', 'Add the addon to WoW,Install addon', 'Addon installed,', 'Update the addon,Update addon'], copied: true, saved: [false, false, true],
         tested: ['The test failed. Warcraft Logs rejected the API key. Paste the client ID and the client secret again.', 'The key works. 3% of this hour’s allowance used.'],
-        before: 0, asked: 1, loadAll: 'Load all (2 points)', load: 2, closed: 'taskbar', again: 'shown', keys: ['Set key,false', 'Key +15,false', 'Your key +16,true'] });
+        before: 0, asked: 1, loadAll: 'Load all (2 points)', load: 2, closed: 'taskbar', again: 'shown', keys: ['Murder Row,Set key', 'Murder Row,Key +15', 'Murder Row +16,nothing to set'] });
     } finally { fs.rmSync(data, { recursive: true, force: true }); }
   });
 }

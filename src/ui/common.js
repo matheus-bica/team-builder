@@ -186,11 +186,16 @@ function row(player, state) {
     withYou(player) ? el('span', { class: 'with' }, withYou(player)) : null);
 }
 
-function showStatus(state) {
-  const node = document.querySelector('.status');
-  const waiting = !state.players.length && !state.left.length; // the list itself says it then
-  node.textContent = waiting ? 'Team Builder' : state.status.text + (state.status.level !== 'ok' ? '' : state.raid ? ` for ${state.raid.name}, ${state.raid.difficulty.name}` : state.dungeon ? ` for ${state.dungeon}` : '');
-  node.dataset.level = waiting ? 'ok' : state.status.level;
+// What you listed is the title: the dungeon with the level of your key, or the raid. Without a listing only the status.
+function showStatus({ status, raid, dungeon, dungeons, keyKnown, target, players, left }) {
+  const node = document.querySelector('.status'), waiting = !players.length && !left.length; // the list itself says it then
+  const title = raid ? `${raid.name}, ${raid.difficulty.name}` : dungeon, level = keyKnown ? `+${target}` : '', image = dungeon && dungeons.find((d) => d.name === dungeon)?.icon;
+  const more = [keyKnown && 'Your key', !waiting && status.text].filter(Boolean).join(', '), now = JSON.stringify([title, level, image, more, status.level, waiting]);
+  if (node.dataset.now === now) return; // or a screen reader says it again
+  node.dataset.now = now;
+  node.dataset.level = waiting ? 'ok' : status.level;
+  if (title) node.replaceChildren(...[image ? picture(image) : null, el('span', {}, el('b', {}, title, level ? el('span', { class: 'num' }, ` ${level}`) : null), more ? el('small', {}, more) : null)].filter(Boolean));
+  else node.textContent = waiting ? 'Team Builder' : status.text;
 }
 
 // Nobody to show yet: a party of five that fills up while the app waits. Only its text is replaced, or the animation would start over.

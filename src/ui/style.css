@@ -20,10 +20,18 @@ button:hover { background: #4b4338; box-shadow: inset 0 0 0 1px var(--quiet); }
 ::-webkit-scrollbar { width: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--line); border: 3px solid transparent; background-clip: padding-box; border-radius: 5px; }
 
-.bar { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 8px 4px 14px; -webkit-app-region: drag; }
+.bar { display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 4px 8px 4px 14px; -webkit-app-region: drag; }
 .bar button { -webkit-app-region: no-drag; }
 .wide .bar { border-bottom: 1px solid var(--line); }
-.status { flex: 1; min-width: 0; font-weight: 600; }
+.listed { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; }
+.status { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 600; }
+.status > span { min-width: 0; }
+.status img { flex: none; width: 30px; height: 30px; border-radius: 6px; }
+.status b, .status small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status b { font-size: 15px; font-weight: 600; line-height: 1.25; color: var(--text); }
+.status b .num { font-size: 18px; line-height: 1; color: var(--gold); }
+.status small { font-size: 12px; font-weight: 400; line-height: 1.3; }
+.status[data-level=ok] small { color: var(--quiet); }
 .status[data-level=error] { color: var(--bad); }
 .status[data-level=warn] { color: var(--gold); }
 
@@ -204,12 +212,12 @@ button:disabled, button:disabled:hover { color: var(--quiet); background: none; 
 #classes::after { content: ''; position: absolute; right: 10px; top: calc(50% - 2px); border: 4px solid transparent; border-top: 5px solid currentColor; border-bottom: 0; }
 #classes[aria-expanded=true]::after { transform: rotate(180deg); }
 .key { display: flex; align-items: center; gap: 7px; margin-left: auto; white-space: nowrap; font-size: 13px; }
-.filters #yourkey button { width: 26px; padding: 3px 0; font-weight: 600; background: none; box-shadow: none; }
-.filters #yourkey button:hover, .group button:not([aria-pressed=true]):hover { background: #4b4338; }
+#yourkey button { width: 26px; padding: 3px 0; font-weight: 600; background: none; box-shadow: none; }
+#yourkey button:hover, .group button:not([aria-pressed=true]):hover { background: #4b4338; }
+#yourkey { align-items: center; font-size: 13px; white-space: nowrap; }
 #target { padding: 0 8px; font-weight: 600; }
-#yourkey.known { background: none; box-shadow: none; } /* only text, there is nothing to press */
-.filters #lower { border-right: 1px solid var(--edge); border-radius: 6px 0 0 6px; }
-.filters #higher { border-left: 1px solid var(--edge); border-radius: 0 6px 6px 0; }
+#yourkey #lower { border-right: 1px solid var(--edge); border-radius: 6px 0 0 6px; }
+#yourkey #higher { border-left: 1px solid var(--edge); border-radius: 0 6px 6px 0; }
 .group small { font-size: 12px; opacity: .75; }
 .wide .list .group { flex: 1 0 100%; }
 .wide .list .group button { padding: 3px 4px; }
@@ -344,7 +352,7 @@ select:hover { background: #4b4338; }
 /* Where you are and how the list looks: quieter than a filter that hides people. */
 .tabs button[aria-pressed=true], .filters #slim[aria-pressed=true] { background: #4b4338; box-shadow: inset 0 0 0 1px var(--gold); color: var(--gold); font-weight: 600; }
 .tabs button { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
-.wide .list #yourkey { margin-left: 0; }
+.list #slim { margin-left: auto; }
 .settings #keypart + h2 { margin-top: 32px; }
 .settings > :not(:first-child) h2 { margin-top: 32px; }
 .age { margin-left: 14px; font-size: 12.5px; }
