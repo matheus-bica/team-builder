@@ -7,7 +7,7 @@ const { createTracker } = require('./tracker');
 const { createWatcher } = require('./watcher');
 const { createLogReader } = require('./gamelog');
 const { createLookup, KEEP, DIFFICULTIES, findDungeon, sameDungeon, useDungeon } = require('./lookup');
-const { keyRecord, mergeRuns } = require('./record');
+const { bestRun, keyRecord, mergeRuns } = require('./record');
 const { teamStats } = require('./teams');
 const { indexRuns, playedWith } = require('./together');
 const own = require('./own');
@@ -212,12 +212,13 @@ function viewMine(player, show) {
 
 function view() {
   const { players, team, left } = tracker.current, raid = listedRaid(), here = listedDungeon();
+  const limit = here ? [...results.values()].flatMap((f) => f.rio?.data?.best ?? []).find((r) => sameDungeon(r.dungeon, here))?.limit ?? null : null; // the same for everyone
   const show = (p) => {
     const found = results.get(p.key) ?? {}, rio = found.rio?.data;
     const done = raid && rio?.progress[raid.slug], { shown, record } = historyOf(p.key);
     return {
       ...found, ...slim(found), ...withRole(p), inGroup: players.filter((o) => o.group === p.group).length,
-      bestHere: here ? rio?.best.find((r) => sameDungeon(r.dungeon, here)) ?? null : null,
+      bestHere: here ? bestRun([p.gameBest, rio?.best.find((r) => sameDungeon(r.dungeon, here)), ...shown.filter((r) => sameDungeon(r.dungeon, here))], limit) : null, // the game is first to know a key, but not its time
       parseHere: here ? found.wcl?.data?.list.find((r) => sameDungeon(r.dungeon, here))?.percent ?? null : null,
       raid: raid ? raidShown(found, raidPart(raid)) : null,
       progress: done ? { killed: done[`${raid.difficulty.name.toLowerCase()}_bosses_killed`], total: done.total_bosses, best: done.summary } : null,

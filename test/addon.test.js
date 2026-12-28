@@ -56,6 +56,7 @@ test('sends on listing, on a real change, as a heartbeat, and once when closed',
   assert.equal(five.players[0].spec, 'Frost');
   assert.deepEqual(five.players.slice(0, 3).map((p) => [p.main, p.mainPrevious]), [[3900, 3700], [0, 0], [0, 0]], 'main character scores, and no crash without them');
   assert.deepEqual(five.players.map((p) => p.leaver), [false, false, true, false, false], 'WoW marks the third one as a leaver');
+  assert.deepEqual(five.players.slice(0, 3).map((p) => [p.gameBest, p.relation]), [[{ level: 15, timed: false }, null], [{ level: 16, timed: true }, 'guild'], [null, null]], 'best key in the listed dungeon, as the game knows it');
   run('for i = 1, 5 do fire("LFG_LIST_APPLICANT_UPDATED"); wait(6) end'); assert.equal(shots.length, 2, 'no picture when WoW reports a change but the list is the same');
   run('wait(24)'); assert.equal(shots.length, 2);
   run('wait(8)'); assert.equal(shots.length, 3, 'heartbeat');

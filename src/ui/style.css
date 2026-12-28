@@ -242,6 +242,8 @@ button:disabled { color: var(--quiet); cursor: default; }
 .row.first::before { border-top-left-radius: 6px; }
 .row.last::before { border-bottom-left-radius: 6px; }
 .row .together-tag { color: var(--group); }
+.row .relation { color: #7fdc6a; }
+.row small.over { color: var(--bad); }
 
 .reliability small { display: block; }
 

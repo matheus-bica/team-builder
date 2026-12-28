@@ -70,8 +70,9 @@ function parseMessage(text) {
   const [head, ...lines] = text.split('\n');
   const [kind, , total, hidden, region, activity, difficulty, teamSize, keyLevel, me, meClass, meRole, meSpec] = head.split('\t');
   const everyone = lines.filter(Boolean).map((line) => {
-    const [id, name, cls, role, ilvl, score, spec, status = 'applied', leaver, main, mainPrevious] = line.split('\t');
-    return player(name, { group: id, class: cls, role, ilvl: Number(ilvl), score: Number(score), spec, status, leaver: leaver === '1', main: Number(main) || 0, mainPrevious: Number(mainPrevious) || 0 });
+    const [id, name, cls, role, ilvl, score, spec, status = 'applied', leaver, main, mainPrevious, level, timed, relation] = line.split('\t');
+    return player(name, { group: id, class: cls, role, ilvl: Number(ilvl), score: Number(score), spec, status, leaver: leaver === '1', main: Number(main) || 0, mainPrevious: Number(mainPrevious) || 0,
+      gameBest: Number(level) ? { level: Number(level), timed: timed === '1' } : null, relation: relation || null }); // gameBest: in the listed dungeon
   });
   const team = everyone.filter((p) => p.group === 'T'), others = everyone.filter((p) => p.group !== 'T');
   const active = (p) => ['applied', 'invited'].includes(p.status);

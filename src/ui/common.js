@@ -38,6 +38,8 @@ const same = (a, b) => a.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') === b.toLo
 const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 // The colours Warcraft Logs uses for percentiles, a little lighter where they are hard to read on dark.
 const timeLeft = (run) => (run.limit >= run.ms ? `${clock(run.limit - run.ms)} left` : `${clock(run.ms - run.limit)} over`);
+// One + for each level the key went up: +12, ++12 or +++12. A key over time has one too, the text says it was over.
+const keyText = (run) => '+'.repeat(Math.max(1, run.upgrades ?? 1)) + run.level;
 const parseColor = (p) => (p >= 100 ? '#e5cc80' : p >= 99 ? '#f07db8' : p >= 95 ? '#ff9130' : p >= 75 ? '#c583ff' : p >= 50 ? '#5fa4ff' : p >= 25 ? '#5fe04c' : '#b3b0aa');
 const classStyle = (p) => (CLASS_COLORS[p.class] ? `--class:${CLASS_COLORS[p.class]}` : '');
 // Every group that applies gets the next colour and keeps it while the list moves.
@@ -148,13 +150,13 @@ function row(player, state) {
   const score = scoreOf(player);
   const facts = [specOf(player), player.ilvl || ''];
   const { log } = player.rank, race = rio?.data?.race, reason = REASONS[player.status], rounded = (n) => Math.round(n);
-  let here = gap(rio, 'no profile');
+  let here = bestHere ? null : gap(rio, 'no profile'); // the game may know it without Raider.IO
   if (!here && state.raid) here = raidProgress(player, state);
   else if (!here) {
     const run = bestHere ?? (state.dungeon ? null : [...rio.data.best].sort((a, b) => b.level - a.level)[0]);
     here = run
-      ? el('span', {}, el('span', { class: `num ${!state.target || !state.dungeon ? '' : run.level >= state.target ? 'good' : run.level < state.target - 1 ? 'bad' : ''}` }, `+${run.level}`),
-        el('small', {}, !state.dungeon ? 'best key' : !state.target ? (run.timed ? 'timed here' : 'over time here') : `${run.timed ? '' : 'over, '}${compare(run.level, state.target)}`))
+      ? el('span', {}, el('span', { class: `num ${!state.target || !state.dungeon ? '' : run.level >= state.target ? 'good' : run.level < state.target - 1 ? 'bad' : ''}`, title: run.ms ? `${clock(run.ms)} of ${clock(run.limit)}` : null }, keyText(run)),
+        el('small', {}, !state.dungeon ? 'best key' : !state.target ? (run.timed ? 'timed here' : 'over time here') : `${run.timed || run.ms ? '' : 'over, '}${compare(run.level, state.target)}`), run.ms && state.dungeon ? el('small', { class: run.timed ? '' : 'over' }, timeLeft(run)) : null)
       : el('span', { class: 'quiet' }, 'none here');
   }
   let parse = state.settings.hasKey ? gap(state.raid ? player.raid : wcl, state.dungeon ? 'no logs here' : 'no logs') : el('span', { class: 'quiet', title: 'Add a Warcraft Logs key in Settings' }, 'logs off');
@@ -168,7 +170,7 @@ function row(player, state) {
   return el('button', { class: `row ${player.gone ? 'gone' : ''} ${player.join ?? ''}`, 'data-key': player.key, 'aria-current': state.panel === 'player' && state.selected === player.key, style: classStyle(player) + groupStyle(player), onclick: (e) => api.select(player.key, e.target.closest('[data-dungeon]')?.dataset.dungeon) },
     portrait(player),
     el('span', { class: 'who', title: `${player.name}-${player.realm}\nRank: score ${rounded(player.rank.score)}, ${state.raid ? 'boss kills' : 'key level'} ${rounded(player.rank.level)}, parse ${rounded(player.rank.parse)}, main ${rounded(player.rank.main)}, last season ${rounded(player.rank.previous)} of 100` },
-      el('b', {}, player.name), player.leaver ? el('em', { class: 'leaver', 'data-warning': LEAVER }, 'leaver') : null, player.join === 'first' ? el('em', { class: 'together-tag', title: 'They applied together, so you accept or decline all of them.' }, `group of ${player.inGroup}`) : null, reason ? el('em', { class: 'reason' }, reason) : null,
+      el('b', {}, player.name), player.leaver ? el('em', { class: 'leaver', 'data-warning': LEAVER }, 'leaver') : null, player.relation ? el('em', { class: 'relation' }, player.relation === 'guild' ? 'your guild' : 'friend') : null, player.join === 'first' ? el('em', { class: 'together-tag', title: 'They applied together, so you accept or decline all of them.' }, `group of ${player.inGroup}`) : null, reason ? el('em', { class: 'reason' }, reason) : null,
       el('small', {}, race ? el('span', { class: RACIALS[race] ? 'racial' : '', title: RACIALS[race] }, race) : null, `${race ? ', ' : ''}${facts.filter(Boolean).join(', ')}`), brief),
     el('span', { class: 'score', title: otherScores(player).map(([value, text]) => `${value} ${text}`).join('\n') }, el('span', { class: 'num', style: scoreStyle(player) }, score ? String(Math.round(score)) : '–'),
       ...(player.main > score ? [el('small', { class: 'racial' }, `main ${Math.round(player.main)}`)] : rio?.data?.previous ? [el('small', {}, `last ${Math.round(rio.data.previous)}`)] : [])),

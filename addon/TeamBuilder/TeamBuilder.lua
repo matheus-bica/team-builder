@@ -77,6 +77,16 @@ local memory = {} -- applicant id -> { status, members, at }, so people who left
 
 local function active(status) return status == "applied" or status == "invited" end
 
+-- Level of an applicant's best key in the dungeon you listed, and 1 when it was in time. The game knows it before Raider.IO does.
+-- bestLevelIncrement is no help: it was 0 for keys that were in time.
+local function bestHere(id, member)
+    local entry = C_LFGList.GetActiveEntryInfo()
+    local activity = entry and entry.activityIDs and entry.activityIDs[1]
+    local best = activity and C_LFGList.GetApplicantDungeonScoreForListing(id, member, activity)
+    if not best or secret(best.bestRunLevel) or secret(best.finishedSuccess) then return 0, 0 end
+    return best.bestRunLevel or 0, best.finishedSuccess and 1 or 0
+end
+
 -- Returns the application as remembered, and how many of its members WoW refused to reveal.
 local function remember(id)
     local info = C_LFGList.GetApplicantInfo(id)
@@ -85,15 +95,17 @@ local function remember(id)
     local entry, members, hidden = memory[id] or {}, {}, 0
     local myRealm = GetNormalizedRealmName() or ""
     for m = 1, info.numMembers do
-        local name, class, _, _, ilvl, _, _, _, _, role, _, score, _, _, _, specID, leaver = C_LFGList.GetApplicantMemberInfo(id, m)
+        local name, class, _, _, ilvl, _, _, _, _, role, relation, score, _, _, _, specID, leaver = C_LFGList.GetApplicantMemberInfo(id, m)
         if secret(name) or secret(class) or secret(ilvl) or secret(role) or secret(score) or not name then
             hidden = hidden + 1
         else
             if not name:find("-", 1, true) then name = name .. "-" .. myRealm end
             local spec = specID and not secret(specID) and select(2, GetSpecializationInfoByID(specID))
+            local level, timed = bestHere(id, m)
             members[#members + 1] = { id = id, name = name, class = class or "", role = role or "",
                 ilvl = math.floor(ilvl or 0), score = score or 0, spec = spec or "", status = info.applicationStatus,
-                leaver = not secret(leaver) and leaver and 1 or 0 }
+                leaver = not secret(leaver) and leaver and 1 or 0, level = level, timed = timed,
+                relation = not secret(relation) and relation or "" }
         end
     end
     if entry.status ~= info.applicationStatus then entry.status, entry.at = info.applicationStatus, GetTime() end
@@ -204,7 +216,8 @@ local function shoot(kind, players, total, hidden, left)
     local lines = { table.concat({ kind, total, hidden, GetCurrentRegion() or 0, activity, difficulty, size, level, ownCharacter() }, "\t") }
     for _, list in ipairs({ players, left or {}, team }) do
         for _, p in ipairs(list) do
-            lines[#lines + 1] = table.concat({ p.id, p.name, p.class, p.role, p.ilvl, p.score, p.spec, p.status or "applied", p.leaver or 0, mainScores(p.name) }, "\t")
+            local main, mainBefore = mainScores(p.name)
+            lines[#lines + 1] = table.concat({ p.id, p.name, p.class, p.role, p.ilvl, p.score, p.spec, p.status or "applied", p.leaver or 0, main, mainBefore, p.level or 0, p.timed or 0, p.relation or "" }, "\t")
         end
     end
     local body = table.concat(lines, "\n")
