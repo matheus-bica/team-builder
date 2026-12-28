@@ -19,13 +19,47 @@ Rather not install anything? [Team-Builder-Windows.zip](https://github.com/mathe
 
 ## Updates
 
-The app finds new versions by itself and shows an **Update** button. Your key and characters stay.
+The app finds new versions by itself and shows an **Update** button. The new addon comes along, so restart WoW afterwards. Your key and characters stay.
 
 ## How it works
 
+1. List your key in the Group Finder, with the app open.
+2. When someone applies, the addon passes their name to the app.
+3. The app looks them up on Raider.IO and Warcraft Logs and puts them in the list.
+4. You accept or decline in the game, as always. The app never does that for you.
+
+### The list
+
+- **Order:** roles your group still needs come first, then the best parse on a key close to yours. You can change what counts in Settings.
+- **Each row:** score, best key in your dungeon with the time left, parse, and dps or hps. `+`, `++` and `+++` show how many levels the key went up.
+- **Marks:** friends, guild members, people who applied together, and players the game marks as leavers.
+- **Filters:** show only some roles, classes or specs. `− Key +17 +` sets the key level applicants are compared with.
+- **Slim:** shorter rows, to see more people at once.
+- **Click an applicant** for all dungeons, their latest runs and links to their logs.
+
+`Ctrl+Shift+L` (`⌘⇧L` on a Mac) shows or hides the window.
+
+### My parses
+
+Your own characters, also with `Ctrl+Shift+Y` (`⌘⇧Y` on a Mac).
+
+- **Keys:** your best key, parses, dps or hps, and how many keys you timed, per dungeon.
+- **Team:** the classes, specs and teammates you time keys with. Raider.IO only tells who was in your best and latest runs, so older and lower keys can be missing. Each refresh adds new ones.
+- **Keys any to any:** look only at the key levels you choose, in both tabs.
+
+### Warcraft Logs points
+
+Warcraft Logs gives every key a number of points per hour. An applicant costs 1 point for the dungeon you listed, and each other dungeon you load costs 1 more. Refreshing one of your own characters costs 8. Raider.IO is free, and without a Warcraft Logs key the app still shows everything from there.
+
+Players can hide their logs. The app then says so, and shows only what Raider.IO knows.
+
+### How the list gets from the game to the app
+
 A WoW addon cannot talk to other programs. This one writes the applicant list to the game's own log file, `Logs/General.log`, and the app reads it there. If that does not work on your computer, `/tb pictures` sends it as a small black and white pattern in a screenshot instead, which the app reads and deletes. The names are only used to look the players up on Raider.IO and Warcraft Logs. Your key is stored encrypted on your computer.
 
-In the game: `/tb` shows the state, `/tb refresh` sends the list again, `/tb test` tests the connection, `/tb off` and `/tb on` pause it.
+### Commands in the game
+
+`/tb` shows the state and lets you copy the names, `/tb refresh` sends the list again, `/tb test` tests the connection, `/tb off` and `/tb on` pause it.
 
 ## Development
 
