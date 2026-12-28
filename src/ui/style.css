@@ -263,14 +263,23 @@ button:disabled, button:disabled:hover { color: var(--quiet); background: none; 
 #trouble { font-size: 13px; }
 
 /* People who applied together: one block in a colour of its own */
-.row.first, .row.middle, .row.last { position: relative; border-radius: 0; background: color-mix(in srgb, var(--group) 13%, var(--ground)); }
+/* Where names start, for the line inside a group. */
+.wide .list { --names: 54px; }
+.slim .list { --names: 48px; }
+.slim.wide .list { --names: 43px; }
+/* One frame per application: a line between single players, a closed frame around a group, because you accept or decline it as one. */
+.row { position: relative; }
+.row + .row::after { content: ''; position: absolute; top: 0; left: 8px; right: 8px; border-top: 1px solid #4a4439; pointer-events: none; }
+.row.first::after, .row.last + .row::after, .row[aria-current=true]::after, .row[aria-current=true] + .row::after { display: none; } /* a frame is already there */
+.row.middle::after, .row.last::after { left: var(--names, 58px); border-color: color-mix(in srgb, var(--group) 30%, var(--ground)); }
+.row.first, .row.middle, .row.last { border-radius: 0; background: color-mix(in srgb, var(--group) 13%, var(--ground)); }
 .row.first:hover, .row.middle:hover, .row.last:hover { background: color-mix(in srgb, var(--group) 22%, var(--ground)); }
 .row.first[aria-current=true], .row.middle[aria-current=true], .row.last[aria-current=true] { background: color-mix(in srgb, var(--group) 30%, var(--ground)); outline-color: var(--group); }
-.row.first { margin-top: 4px; border-radius: 6px 6px 0 0; }
-.row.last { margin-bottom: 4px; border-radius: 0 0 6px 6px; }
-.row.first::before, .row.middle::before, .row.last::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: 4px solid var(--group); }
-.row.first::before { border-top-left-radius: 6px; }
-.row.last::before { border-bottom-left-radius: 6px; }
+.row.first { margin-top: 6px; border-radius: 6px 6px 0 0; }
+.row.last { margin-bottom: 6px; border-radius: 0 0 6px 6px; }
+.row.first::before, .row.middle::before, .row.last::before { content: ''; position: absolute; inset: 0; border: 0 solid color-mix(in srgb, var(--group) 60%, var(--ground)); border-left: 4px solid var(--group); border-right-width: 1px; pointer-events: none; }
+.row.first::before { border-top-width: 1px; border-radius: 6px 6px 0 0; }
+.row.last::before { border-bottom-width: 1px; border-radius: 0 0 6px 6px; }
 .row .together-tag { color: var(--group); }
 .row .relation { color: #7fdc6a; }
 .row small.over { color: var(--bad); }
