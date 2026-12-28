@@ -14,7 +14,7 @@ function createTracker() {
     },
     status(now) {
       const { kind, total, hidden, players } = current, got = players.length;
-      if (!kind) return { level: 'idle', text: 'Waiting for WoW', hint: 'List your key in the Group Finder. If it is already listed, applicants can take up to a minute. To test the connection, type /tb test in the game.' };
+      if (!kind) return { level: 'idle', text: 'Waiting for WoW', hint: 'List your key in the Group Finder. If it is already listed, applicants can take up to a minute. To test the connection, type /tb test in the game. If that does nothing, type /tb pictures and try again.' };
       if (kind === 'CLOSED') return { level: 'idle', text: 'Your group is not listed', hint: 'List your key in the Group Finder, and applicants show up here by themselves.' };
       if (kind === 'TEST') return { level: 'ok', text: `Test worked: ${got} made-up names received.` };
       if (kind === 'PASTE') return { level: 'ok', text: `${got} pasted ${got === 1 ? 'name' : 'names'}` };

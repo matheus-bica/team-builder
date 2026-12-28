@@ -38,6 +38,10 @@ const same = (a, b) => a.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') === b.toLo
 const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 // The colours Warcraft Logs uses for percentiles, a little lighter where they are hard to read on dark.
 const timeLeft = (run) => (run.limit >= run.ms ? `${clock(run.limit - run.ms)} left` : `${clock(run.ms - run.limit)} over`);
+// One + for each level the key went up: +12, ++12 or +++12. A key over time has one too, the text says it was over.
+// Runs from the logs only have a time: 20% of the timer left is 2 levels, 40% is 3, as in bestRun (src/record.js).
+const keyText = (run, limit = run.limit) => '+'.repeat(Math.max(1, run.upgrades ?? (run.ms && limit ? (run.ms <= limit * 0.6 ? 3 : run.ms <= limit * 0.8 ? 2 : 1) : 1))) + run.level;
+const limitOf = (name, state) => [...everyone(state), state.me].flatMap((p) => p?.rio?.data?.best ?? []).find((r) => same(r.dungeon, name))?.limit; // a dungeon's timer is the same for everyone
 const parseColor = (p) => (p >= 100 ? '#e5cc80' : p >= 99 ? '#f07db8' : p >= 95 ? '#ff9130' : p >= 75 ? '#c583ff' : p >= 50 ? '#5fa4ff' : p >= 25 ? '#5fe04c' : '#b3b0aa');
 const classStyle = (p) => (CLASS_COLORS[p.class] ? `--class:${CLASS_COLORS[p.class]}` : '');
 // Every group that applies gets the next colour and keeps it while the list moves.
@@ -70,13 +74,13 @@ function specOf(p) {
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 // Switches every number between damage and healing. The player's role decides where it starts.
 const viewSwitch = (player) => el('span', { class: 'steps', role: 'group', 'aria-label': 'Show damage or healing' },
-  ...[['Damage', false], ['Healing', true]].map(([text, healing]) => el('button', { 'aria-pressed': String(player.healing === healing), onclick: () => api.setView(player.key, healing) }, text)));
+  ...[['Damage', false], ['Healing', true]].map(([text, healing]) => el('button', { 'aria-pressed': String(player.healing === healing), title: player.healing === healing ? null : 'Loads other logs the first time: 1 Warcraft Logs point per loaded dungeon', onclick: () => api.setView(player.key, healing) }, text)));
 const compare = (level, target) => (level > target ? `${level - target} above` : level < target ? `${target - level} below` : 'same level');
 
 // DPS or HPS in the log closest to your key. It comes with the parse.
 function runLine({ rank: { log }, role }) {
   if (log?.amount == null) return null;
-  return el('span', { class: 'line', title: `In their +${log.level} log from ${day(log.date)}` }, el('b', {}, `${compact.format(log.amount)} ${role === 'HEALER' ? 'hps' : 'dps'}`), el('span', { class: 'quiet' }, `at +${log.level}`));
+  return el('span', { class: 'line', title: `In their +${log.level} log from ${day(log.date)}` }, el('b', {}, compact.format(log.amount), el('span', { class: 'unit' }, role === 'HEALER' ? ' hps' : ' dps')), el('span', { class: 'quiet' }, `at +${log.level}`));
 }
 
 // What to say while a site has no answer. Returns null when there is data to show.
@@ -122,6 +126,15 @@ function raidProgress(player, state) {
   return el('span', {}, el('span', { class: 'num' }, `${p.killed}/${p.total}`), el('small', {}, p.killed || !p.best ? state.raid.difficulty.name : `best ${p.best}`));
 }
 
+// An update replaces buttons. This puts the keyboard back on the same one.
+function keepFocus(update) {
+  const name = (b) => b.id || b.ariaLabel || b.textContent, alike = (b) => [...document.querySelectorAll('button')].filter((o) => name(o) === name(b));
+  const at = document.activeElement, place = at?.matches('button') ? alike(at).indexOf(at) : -1;
+  update();
+  if (place >= 0 && !at.isConnected) (alike(at)[place] ?? alike(at)[0])?.focus({ preventScroll: true });
+  else if (at?.isConnected && at !== document.activeElement) at.focus({ preventScroll: true }); // taken out and put back
+}
+
 // The game knows the score of this moment, Raider.IO can be hours behind.
 const scoreOf = (p) => p.score || p.rio?.data?.score || 0;
 // Scores that put the current one in context: [value, text, worth noticing].
@@ -148,49 +161,43 @@ function row(player, state) {
   const score = scoreOf(player);
   const facts = [specOf(player), player.ilvl || ''];
   const { log } = player.rank, race = rio?.data?.race, reason = REASONS[player.status], rounded = (n) => Math.round(n);
-  let here = gap(rio, 'no profile');
+  let here = bestHere ? null : gap(rio, 'no profile'); // the game may know it without Raider.IO
   if (!here && state.raid) here = raidProgress(player, state);
   else if (!here) {
     const run = bestHere ?? (state.dungeon ? null : [...rio.data.best].sort((a, b) => b.level - a.level)[0]);
     here = run
-      ? el('span', {}, el('span', { class: `num ${!state.target || !state.dungeon ? '' : run.level >= state.target ? 'good' : run.level < state.target - 1 ? 'bad' : ''}` }, `+${run.level}`),
-        el('small', {}, !state.dungeon ? 'best key' : !state.target ? (run.timed ? 'timed here' : 'over time here') : `${run.timed ? '' : 'over, '}${compare(run.level, state.target)}`))
+      ? el('span', {}, el('span', { class: `num ${!state.target || !state.dungeon ? '' : run.level >= state.target ? 'good' : run.level < state.target - 1 ? 'bad' : ''}`, title: [state.target && state.dungeon ? compare(run.level, state.target) : '', run.ms ? `${clock(run.ms)} of ${clock(run.limit)}` : ''].filter(Boolean).join(', ') || null }, keyText(run)),
+        el('small', {}, !state.dungeon ? 'best key' : !state.target ? (run.timed ? 'timed here' : 'over time here') : `${run.timed || run.ms ? '' : 'over, '}${compare(run.level, state.target)}`), run.ms && state.dungeon ? el('small', { class: run.timed ? '' : 'over' }, timeLeft(run)) : null)
       : el('span', { class: 'quiet' }, 'none here');
   }
   let parse = state.settings.hasKey ? gap(state.raid ? player.raid : wcl, state.dungeon ? 'no logs here' : 'no logs') : el('span', { class: 'quiet', title: 'Add a Warcraft Logs key in Settings' }, 'logs off');
   if (!parse) {
     const hit = log ?? (player.parseHere != null ? { percent: player.parseHere } : null), easy = hit?.level && state.target - hit.level > 2, value = hit ? hit.percent : (state.raid ? player.raid : wcl).data.average;
-    parse = el('span', { title: `Best ${player.role === 'HEALER' ? 'healing' : 'damage'} parse here on the key closest to yours.${log ? ` Counts as ${Math.round(player.rank.parse)} in the order, because of the key level.` : ''}` },
+    parse = el('span', { title: `${hit ? 'Best' : 'Average'} ${player.role === 'HEALER' ? 'healing' : 'damage'} parse${hit ? ' here on the key closest to yours' : ', there is none for this one'}.${log ? ` Counts as ${Math.round(player.rank.parse)} in the order, because of the key level.` : ''}` },
       el('span', { class: 'num', style: easy ? 'color:var(--quiet)' : `color:${parseColor(value)}` }, String(value)), el('small', {}, ((kind) => (!hit ? `avg. ${kind}` : !hit.level ? `${kind} parse` : easy ? `${state.target - hit.level} below key` : `${kind} at +${hit.level}`))(player.role === 'HEALER' ? 'heal' : 'dmg')));
   }
-  // Next to an open panel: "1.7M dps (69) at +18", or why there is no parse.
-  const brief = !state.panel ? null : el('span', { class: 'brief' }, ...(log?.amount == null ? [parse] : [withParse(log, player.role === 'HEALER' ? ' hps' : ' dps'), ` at +${log.level}`]));
   return el('button', { class: `row ${player.gone ? 'gone' : ''} ${player.join ?? ''}`, 'data-key': player.key, 'aria-current': state.panel === 'player' && state.selected === player.key, style: classStyle(player) + groupStyle(player), onclick: (e) => api.select(player.key, e.target.closest('[data-dungeon]')?.dataset.dungeon) },
     portrait(player),
     el('span', { class: 'who', title: `${player.name}-${player.realm}\nRank: score ${rounded(player.rank.score)}, ${state.raid ? 'boss kills' : 'key level'} ${rounded(player.rank.level)}, parse ${rounded(player.rank.parse)}, main ${rounded(player.rank.main)}, last season ${rounded(player.rank.previous)} of 100` },
-      el('b', {}, player.name), player.leaver ? el('em', { class: 'leaver', 'data-warning': LEAVER }, 'leaver') : null, player.join === 'first' ? el('em', { class: 'together-tag', title: 'They applied together, so you accept or decline all of them.' }, `group of ${player.inGroup}`) : null, reason ? el('em', { class: 'reason' }, reason) : null,
-      el('small', {}, race ? el('span', { class: RACIALS[race] ? 'racial' : '', title: RACIALS[race] }, race) : null, `${race ? ', ' : ''}${facts.filter(Boolean).join(', ')}`), brief),
+      el('b', {}, player.name), player.leaver ? el('em', { class: 'leaver', 'data-warning': LEAVER }, 'leaver') : null, player.relation ? el('em', { class: 'relation' }, player.relation === 'guild' ? 'your guild' : 'friend') : null, player.join === 'first' ? el('em', { class: 'together-tag', title: 'They applied together, so you accept or decline all of them.' }, `group of ${player.inGroup}`) : null, reason ? el('em', { class: 'reason' }, reason) : null,
+      el('small', {}, race ? el('span', { class: 'race' }, el('span', { class: RACIALS[race] ? 'racial' : '', title: RACIALS[race] }, race), ', ') : null, facts.filter(Boolean).join(', '))),
     el('span', { class: 'score', title: otherScores(player).map(([value, text]) => `${value} ${text}`).join('\n') }, el('span', { class: 'num', style: scoreStyle(player) }, score ? String(Math.round(score)) : '–'),
       ...(player.main > score ? [el('small', { class: 'racial' }, `main ${Math.round(player.main)}`)] : rio?.data?.previous ? [el('small', {}, `last ${Math.round(rio.data.previous)}`)] : [])),
-    ...(state.panel ? [] : [ // next to an open panel there is no room for these
-      el('span', { class: 'here' }, here), state.raid ? bossStrip(player, state) : strip(player, state), el('span', { class: 'parse' }, parse), state.raid || player.gone ? null : runLine(player)]),
-    withYou(player) && !state.panel ? el('span', { class: 'with' }, withYou(player)) : null);
+    el('span', { class: 'here' }, here), state.raid ? bossStrip(player, state) : strip(player, state), el('span', { class: 'parse' }, parse), state.raid || player.gone ? null : runLine(player),
+    withYou(player) ? el('span', { class: 'with' }, withYou(player)) : null);
 }
 
-function showStatus(state) {
-  const node = document.querySelector('.status');
-  const waiting = !state.players.length && !state.left.length; // the list itself says it then
-  node.textContent = waiting ? 'Team Builder' : state.status.text + (state.status.level === 'ok' && state.raid ? ` for ${state.raid.name}, ${state.raid.difficulty.name}` : '');
-  node.dataset.level = waiting ? 'ok' : state.status.level;
-}
-
-// Answers can come back faster than the eye, so the button always confirms the click for a moment.
-let clickedAt = 0;
-function refreshAll() {
-  clickedAt = Date.now();
-  api.refresh();
-  showRows(lastState);
-  setTimeout(() => showRows(lastState), 800);
+// The raid title stays in the window bar. The Mythic+ title has its own section in the list.
+function showStatus({ status, raid, players, left }) {
+  const node = document.querySelector('.status'), waiting = !players.length && !left.length;
+  const title = raid ? `${raid.name}, ${raid.difficulty.name}` : null;
+  const text = waiting ? 'Team Builder' : status.text;
+  const level = waiting ? 'ok' : status.level, now = JSON.stringify([title, text, level]);
+  if (node.dataset.now === now) return; // or a screen reader says it again
+  node.dataset.now = now;
+  node.dataset.level = level;
+  if (title) node.replaceChildren(el('span', {}, el('b', {}, title), waiting ? null : el('small', {}, text)));
+  else node.textContent = text;
 }
 
 // Nobody to show yet: a party of five that fills up while the app waits. Only its text is replaced, or the animation would start over.
@@ -210,11 +217,7 @@ function showWaiting(state) {
 function showRows(state) {
   const list = document.querySelector('.rows'), shown = state.players.filter((p) => p.passes), out = state.players.length - shown.length, focused = document.activeElement?.dataset?.key;
   const mine = state.panel === 'me' && state.me, parts = [...everyone(state).flatMap((p) => [p.rio, p.wcl, p.logs, p.raid]), ...(mine ? [mine.rio, mine.logs, ...mine.raids.flatMap((r) => r.levels.map((l) => l.found))] : [])].filter(Boolean);
-  const busy = Date.now() - clickedAt < 750 || parts.some((x) => x.busy || x.status === 'loading'), failed = parts.find((x) => x.stale || x.status === 'error');
-  const refresh = document.querySelector('#refresh');
-  refresh.disabled = busy;
-  refresh.textContent = busy ? 'Refreshing…' : mine ? 'Refresh' : 'Refresh all';
-  refresh.title = mine ? 'Get the latest for this character. Your characters are only looked up when you add them or press this. Costs 8 Warcraft Logs points.' : 'Get the latest for everyone. Logs less than 20 minutes old are kept, to save Warcraft Logs points. Open a player to refresh only them. For the applicant list itself, press the refresh button above the applicants in WoW, or type /tb refresh.';
+  const busy = parts.some((x) => x.busy || x.status === 'loading'), failed = parts.find((x) => x.stale || x.status === 'error');
   const trouble = document.querySelector('#trouble');
   const { logsBack } = state.settings;
   trouble.textContent = logsBack ? `Logs are back in ${logsBack} min` : failed && !busy ? 'Some lookups failed' : '';
@@ -234,21 +237,24 @@ function showRows(state) {
   if (focused) [...list.children].find((n) => n.dataset.key === focused)?.focus();
 }
 
+// Which key levels count in My parses: Keys, Team and the card.
+const inRange = ({ from, to }) => (r) => r.level >= (from ?? 0) && r.level <= (to ?? Infinity);
+
 // ---- the card with older runs
 
 const TIP_RUNS = 7;
 const tip = el('div', { class: 'tip', role: 'tooltip', hidden: true });
 let tipFor = null, lastState = null;
 
-function tipContent(player, name, state) {
+function tipContent(player, name, state, counts) {
   const boss = state.raid && player.raid?.data?.bosses.find((b) => b.name === name);
   if (boss) return [el('b', {}, name), el('p', {}, boss.percent === null ? 'No parse' : `Best ${boss.percent}, median ${boss.median ?? '–'}, ${boss.kills} logged ${boss.kills === 1 ? 'kill' : 'kills'} on ${state.raid.difficulty.name}`)];
-  const runs = player.history.filter((r) => same(r.dungeon, name));
+  const runs = player.history.filter((r) => same(r.dungeon, name) && counts(r));
   const note = { loading: 'Looking for older runs…', error: 'Warcraft Logs failed, so older runs may be missing.', hidden: 'Logs hidden, only Raider.IO runs shown.' }[player.logs?.status];
   return [el('b', {}, name),
     runs.length ? el('table', {}, ...runs.slice(0, TIP_RUNS).map((r) => el('tr', {},
-      el('td', { class: 'num' }, `+${r.level}`),
-      el('td', { class: r.timed === false ? 'bad' : '' }, r.ms ? timeLeft(r) : r.timed === null ? '' : r.timed ? 'timed' : 'over time'),
+      el('td', { class: 'num' }, keyText(r, limitOf(name, state))),
+      el('td', { class: r.timed === false ? 'bad' : '' }, r.ms && limitOf(name, state) ? timeLeft({ ...r, limit: limitOf(name, state) }) : r.timed === null ? '' : r.timed ? 'timed' : 'over time'),
       el('td', {}, r.spec ?? ''),
       el('td', {}, r.percent == null ? '' : el('span', { style: `color:${parseColor(r.percent)}` }, `${r.percent} parse`)),
       el('td', { class: 'quiet' }, day(r.start))))) : el('p', { class: 'quiet' }, 'No known runs'),
@@ -261,7 +267,7 @@ function showTip() {
   const player = tipFor?.key && (tipFor.ranked ? (p) => p : facing)(findPlayer(lastState, tipFor.key));
   tip.hidden = !player && !tipFor?.warning;
   if (tip.hidden) return;
-  if (player) tip.replaceChildren(...tipContent(player, tipFor.name, lastState));
+  if (player) tip.replaceChildren(...tipContent(player, tipFor.name, lastState, tipFor.mine ? inRange(player.range) : () => true));
   const { rect } = tipFor, { offsetWidth: w, offsetHeight: h } = tip;
   const y = rect.bottom + 6 + h <= innerHeight ? rect.bottom + 6 : rect.top - 6 - h;
   tip.style.left = `${Math.max(6, Math.min(innerWidth - w - 6, rect.left + rect.width / 2 - w / 2))}px`;
@@ -270,7 +276,7 @@ function showTip() {
 
 function point(target) {
   const warning = target?.closest?.('[data-warning]'), node = target?.closest?.('[data-dungeon]');
-  tipFor = warning ? { warning: warning.dataset.warning, rect: warning.getBoundingClientRect() } : node && lastState ? { key: node.dataset.player, name: node.dataset.dungeon, ranked: Boolean(node.closest('.list')), rect: node.getBoundingClientRect() } : null;
+  tipFor = warning ? { warning: warning.dataset.warning, rect: warning.getBoundingClientRect() } : node && lastState ? { key: node.dataset.player, name: node.dataset.dungeon, ranked: Boolean(node.closest('.list')), mine: Boolean(node.closest('.numbers')), rect: node.getBoundingClientRect() } : null;
   showTip();
 }
 

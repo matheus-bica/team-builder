@@ -1,4 +1,4 @@
-// Reads the addon's picture and text. Keep in step with addon/TeamBuilder/TeamBuilder.lua.
+// Reads the addon's message, from WoW's log or from a picture, and its text. Keep in step with addon/TeamBuilder/TeamBuilder.lua.
 const COLS = 128;
 const REGIONS = { 1: 'us', 2: 'kr', 3: 'eu', 4: 'tw', 5: 'cn' };
 
@@ -9,6 +9,14 @@ function adler32(bytes) {
 }
 
 const MAGIC = Buffer.from('GLA1');
+
+// The text in a complete message, or null when it is damaged.
+function unframe(bytes) {
+  if (bytes.length < 10 || !bytes.subarray(0, 4).equals(MAGIC)) return null;
+  const text = bytes.subarray(10);
+  return text.length === bytes.readUInt16BE(4) && adler32(text) === bytes.readUInt32BE(6) ? text.toString('utf8') : null;
+}
+
 const MAX_DOWN = 240; // WoW moves its whole interface down below the camera notch of a MacBook
 
 // Heights of a cell compared with its width, likeliest first. WoW can stretch a screenshot in one direction.
@@ -45,7 +53,8 @@ function decodeBitmap(bgra, width, height) {
       if (!head) continue;
       for (const stretch of STRETCH) {
         const all = read(10 + head.readUInt16BE(4), cell, cell * stretch, down);
-        if (all && adler32(all.subarray(10)) === head.readUInt32BE(6)) return all.subarray(10).toString('utf8');
+        const text = all && unframe(all);
+        if (text !== null) return text;
       }
     }
   }
@@ -61,8 +70,9 @@ function parseMessage(text) {
   const [head, ...lines] = text.split('\n');
   const [kind, , total, hidden, region, activity, difficulty, teamSize, keyLevel, me, meClass, meRole, meSpec] = head.split('\t');
   const everyone = lines.filter(Boolean).map((line) => {
-    const [id, name, cls, role, ilvl, score, spec, status = 'applied', leaver, main, mainPrevious] = line.split('\t');
-    return player(name, { group: id, class: cls, role, ilvl: Number(ilvl), score: Number(score), spec, status, leaver: leaver === '1', main: Number(main) || 0, mainPrevious: Number(mainPrevious) || 0 });
+    const [id, name, cls, role, ilvl, score, spec, status = 'applied', leaver, main, mainPrevious, level, timed, relation] = line.split('\t');
+    return player(name, { group: id, class: cls, role, ilvl: Number(ilvl), score: Number(score), spec, status, leaver: leaver === '1', main: Number(main) || 0, mainPrevious: Number(mainPrevious) || 0,
+      gameBest: Number(level) ? { level: Number(level), timed: timed === '1' } : null, relation: relation || null }); // gameBest: in the listed dungeon
   });
   const team = everyone.filter((p) => p.group === 'T'), others = everyone.filter((p) => p.group !== 'T');
   const active = (p) => ['applied', 'invited'].includes(p.status);
@@ -80,4 +90,4 @@ function parsePaste(text) {
   return names.slice(0, 40).map((n) => player(n, { group: n, class: '', role: '', ilvl: 0, score: 0, spec: '' }));
 }
 
-module.exports = { decodeBitmap, parseMessage, parsePaste };
+module.exports = { decodeBitmap, unframe, parseMessage, parsePaste };

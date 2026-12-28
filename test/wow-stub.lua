@@ -78,12 +78,13 @@ C_LFGList = {
     HasActiveEntryInfo = function() return LISTED end,
     GetActiveEntryInfo = function() return LISTED and { activityIDs = { 9 } } or nil end,
     GetActivityInfoTable = function() return { fullName = "Murder Row (Mythic Keystone)", difficultyID = 8 } end,
+    GetApplicantDungeonScoreForListing = function(i, m, activity) if m == 1 and activity == 9 and i < 3 then return { bestRunLevel = 14 + i, bestLevelIncrement = 0, finishedSuccess = i > 1 } end end,
     GetKeystoneForActivity = function() return 17 end,
     GetApplicants = function() local t = {} for i = 1, N do if not GONE[i] then t[#t + 1] = i end end return t end,
     GetApplicantInfo = function(i) return not GONE[i] and { applicationStatus = STATUS[i] or "applied", numMembers = 1 } end,
     GetApplicantMemberInfo = function(i)
         local name = HIDE and i == 1 and SECRET or i == 2 and "Samerealm" or "Plâyer" .. i .. "-Area52"
-        return name, "MAGE", "Mage", 90, 331.4, 0, false, false, true, "DAMAGER", nil, 2000 + i, 0, 0, 1, 64, i == 3
+        return name, "MAGE", "Mage", 90, 331.4, 0, false, false, true, "DAMAGER", i == 2 and "guild" or nil, 2000 + i, 0, 0, 1, 64, i == 3
     end,
 }
 function Screenshot()

@@ -1,12 +1,15 @@
--- Draws the applicant list as black/white cells in the top-left corner, takes a
--- screenshot, hides it. The Team Builder app decodes the picture and deletes it.
--- Picture: rows of COLS cells, bits high to low: "GLA1", length (2 bytes), adler32 (4 bytes), text.
--- Keep in step with src/message.js.
+-- Writes the applicant list to WoW's own log (Logs/General.log), where the Team Builder app reads it.
+-- Without that, or after /tb pictures: draws it as black/white cells in the top-left corner, takes a
+-- screenshot, hides it. The app decodes the picture and deletes it.
+-- Message: rows of COLS cells, bits high to low: "GLA1", length (2 bytes), adler32 (4 bytes), text.
+-- In the log it is hexadecimal. Keep in step with src/message.js and src/gamelog.js.
 
 local COLS, CELL = 128, 4 -- cells per row, screen pixels per cell
 local MAX_PLAYERS = 40    -- shortcut: longer lists are cut (the app says so), split into pages if it happens
 local MAX_GONE = 10       -- shortcut: only the latest people who left
 local MIN_GAP, REPEAT, HEARTBEAT = 5, 4, 60 -- seconds: between pictures, after a failed one, when nothing changes
+local LOG_GAP, LINE = 2, 900 -- seconds between messages in the log, characters per line
+local FILLER = 72 -- lines. WoW keeps its log in memory until there is about 32 KB of it (measured on a Mac), so this pushes the list out
 
 local function say(text) print("|cff66ccffTeam Builder:|r " .. text) end
 local function secret(v) return issecretvalue and issecretvalue(v) end
@@ -74,6 +77,16 @@ local memory = {} -- applicant id -> { status, members, at }, so people who left
 
 local function active(status) return status == "applied" or status == "invited" end
 
+-- Level of an applicant's best key in the dungeon you listed, and 1 when it was in time. The game knows it before Raider.IO does.
+-- bestLevelIncrement is no help: it was 0 for keys that were in time.
+local function bestHere(id, member)
+    local entry = C_LFGList.GetActiveEntryInfo()
+    local activity = entry and entry.activityIDs and entry.activityIDs[1]
+    local best = activity and C_LFGList.GetApplicantDungeonScoreForListing(id, member, activity)
+    if not best or secret(best.bestRunLevel) or secret(best.finishedSuccess) then return 0, 0 end
+    return best.bestRunLevel or 0, best.finishedSuccess and 1 or 0
+end
+
 -- Returns the application as remembered, and how many of its members WoW refused to reveal.
 local function remember(id)
     local info = C_LFGList.GetApplicantInfo(id)
@@ -82,15 +95,17 @@ local function remember(id)
     local entry, members, hidden = memory[id] or {}, {}, 0
     local myRealm = GetNormalizedRealmName() or ""
     for m = 1, info.numMembers do
-        local name, class, _, _, ilvl, _, _, _, _, role, _, score, _, _, _, specID, leaver = C_LFGList.GetApplicantMemberInfo(id, m)
+        local name, class, _, _, ilvl, _, _, _, _, role, relation, score, _, _, _, specID, leaver = C_LFGList.GetApplicantMemberInfo(id, m)
         if secret(name) or secret(class) or secret(ilvl) or secret(role) or secret(score) or not name then
             hidden = hidden + 1
         else
             if not name:find("-", 1, true) then name = name .. "-" .. myRealm end
             local spec = specID and not secret(specID) and select(2, GetSpecializationInfoByID(specID))
+            local level, timed = bestHere(id, m)
             members[#members + 1] = { id = id, name = name, class = class or "", role = role or "",
                 ilvl = math.floor(ilvl or 0), score = score or 0, spec = spec or "", status = info.applicationStatus,
-                leaver = not secret(leaver) and leaver and 1 or 0 }
+                leaver = not secret(leaver) and leaver and 1 or 0, level = level, timed = timed,
+                relation = not secret(relation) and relation or "" }
         end
     end
     if entry.status ~= info.applicationStatus then entry.status, entry.at = info.applicationStatus, GetTime() end
@@ -279,6 +294,18 @@ local function setupStatusSettings()
     Settings.RegisterAddOnCategory(settingsCategory)
 end
 
+local function usesLog() return C_Log and C_Log.LogMessage and not TeamBuilderDB.pictures end
+
+local function writeLog(text)
+    local hex = frameBytes(text):gsub(".", function(c) return ("%02x"):format(c:byte()) end)
+    local parts = math.ceil(#hex / LINE)
+    for i = 1, parts do
+        C_Log.LogMessage(("TeamBuilder %d.%d/%d %s"):format(seq, i, parts, hex:sub((i - 1) * LINE + 1, i * LINE)))
+    end
+    local filler = ("-"):rep(LINE)
+    for _ = 1, FILLER do C_Log.LogMessage(filler) end
+end
+
 local function shoot(kind, players, total, hidden, left)
     local activity, difficulty, level = listedActivity()
     local team, size = {}, 0
@@ -286,14 +313,18 @@ local function shoot(kind, players, total, hidden, left)
     local lines = { table.concat({ kind, total, hidden, GetCurrentRegion() or 0, activity, difficulty, size, level, ownCharacter() }, "\t") }
     for _, list in ipairs({ players, left or {}, team }) do
         for _, p in ipairs(list) do
-            lines[#lines + 1] = table.concat({ p.id, p.name, p.class, p.role, p.ilvl, p.score, p.spec, p.status or "applied", p.leaver or 0, mainScores(p.name) }, "\t")
+            local main, mainBefore = mainScores(p.name)
+            lines[#lines + 1] = table.concat({ p.id, p.name, p.class, p.role, p.ilvl, p.score, p.spec, p.status or "applied", p.leaver or 0, main, mainBefore, p.level or 0, p.timed or 0, p.relation or "" }, "\t")
         end
     end
     local body = table.concat(lines, "\n")
     if body == lastBody then return end -- WoW often reports a change when there is none
     seq = seq + 1
-    lastBody, lastShot, shooting, greeted = body, GetTime(), true, true
-    paint((body:gsub("\t", "\t" .. seq .. "\t", 1)))
+    lastBody, lastShot, greeted = body, GetTime(), true
+    local text = body:gsub("\t", "\t" .. seq .. "\t", 1)
+    if usesLog() then return writeLog(text) end
+    shooting = true
+    paint(text)
     canvas:Show()
     local mine = seq
     C_Timer.After(0.1, function() Screenshot() end) -- give the game a frame to draw it
@@ -309,7 +340,7 @@ end
 local function tick()
     local now = GetTime()
     local listed = refreshStatus()
-    if not ready or TeamBuilderDB.off or shooting or now - lastShot < MIN_GAP then return end
+    if not ready or shooting or TeamBuilderDB.off or now - lastShot < (usesLog() and LOG_GAP or MIN_GAP) then return end
     if listed then
         if not wasListed then memory = {} end
         local due = now - lastShot >= HEARTBEAT -- also when nothing changed, so the app knows the list is still right
@@ -408,16 +439,20 @@ SlashCmdList.TEAMBUILDER = function(arg)
         if not C_LFGList.HasActiveEntryInfo() then return say("your group is not listed.") end
         resend()
         say("sending the list to the app again.")
+    elseif arg == "pictures" then
+        TeamBuilderDB.pictures = not TeamBuilderDB.pictures or nil
+        resend()
+        say(TeamBuilderDB.pictures and "sending with screenshots. Type /tb pictures again to go back." or "sending without screenshots.")
     elseif arg == "off" or arg == "on" then
         TeamBuilderDB.off = arg == "off" or nil
         refreshStatus()
         wasListed = false
-        say(arg == "off" and "off. No more screenshots until /tb on." or "on.")
+        say(arg == "off" and "off. Nothing is sent until /tb on." or "on.")
     elseif arg == "settings" then
         Settings.OpenToCategory(settingsCategory:GetID())
     else
         local players, total, hidden = collect()
-        say(("%s, %d applied, %d readable, %d hidden by WoW. Listed for: %s. Also: /tb settings, /tb refresh, /tb test, /tb on, /tb off"):format(
+        say(("%s, %d applied, %d readable, %d hidden by WoW. Listed for: %s. Also: /tb settings, /tb refresh, /tb test, /tb pictures, /tb on, /tb off"):format(
             TeamBuilderDB.off and "OFF" or C_LFGList.HasActiveEntryInfo() and "listed" or "not listed",
             total, #players, hidden, (listedActivity()) ~= "" and (listedActivity()) or "unknown"))
         if #players > 0 then showCopyBox(players) end

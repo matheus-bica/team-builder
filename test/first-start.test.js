@@ -71,7 +71,13 @@ if (process.versions.electron) {
     onText('CLOSED\t2\t0\t0\t1\t');
     const closed = place;
     list();
-    console.log(`RESULT ${JSON.stringify({ steps, copied, saved, tested, visibleKey, before, asked, loadAll, load, closed, again: place })}`);
+    // The text size: chosen, refused when it does not exist, and with the window again.
+    const size = async (value) => { await js(`api.setTextSize(${JSON.stringify(value)})`); await wait(300); return js('api.state().then((s) => [s.textSize.chosen, s.textSize.now, innerWidth >= 1029].join())'); }, sizes = [];
+    win.setSize(1100, 780);
+    for (const value of [1.25, 7]) sizes.push(await size(value));
+    win.setSize(1546, 936); await wait(300); sizes.push(await js('api.state().then((s) => [s.textSize.chosen, s.textSize.now].join())'));
+    win.setSize(1100, 780); await wait(300); sizes.push(await size('auto'));
+    console.log(`RESULT ${JSON.stringify({ sizes, visibleKey, steps, copied, saved, tested, before, asked, loadAll, load, closed, again: place })}`);
     app.exit();
   }).catch((e) => { console.log(e); app.exit(1); });
 } else {
@@ -84,7 +90,7 @@ if (process.versions.electron) {
       assert.deepEqual(JSON.parse(/RESULT (.*)/.exec(out)?.[1] ?? JSON.stringify(out)), {
         steps: ['Where is WoW installed?,Choose folder', 'Where is WoW installed?,Choose folder', 'Add the addon to WoW,Install addon', 'Addon installed,', 'Update the addon,Update addon'], copied: true, saved: [false, false, true],
         tested: ['The test failed. Warcraft Logs rejected the API key. Paste the client ID and the client secret again.', 'The key works. 3% of this hour’s allowance used.'],
-        visibleKey: ['Murder Row', '+17', 0, '+18', true], before: 0, asked: 1, loadAll: 'Load all (2 points)', load: 2, closed: 'taskbar', again: 'shown' });
+        visibleKey: ['Murder Row', '+17', 0, '+18', true], before: 0, asked: 1, loadAll: 'Load all (2 points)', load: 2, closed: 'taskbar', again: 'shown', sizes: ['1.25,1.25,true', '1.25,1.25,true', '1.25,1.5', 'auto,1,true'] });
     } finally { fs.rmSync(data, { recursive: true, force: true }); }
   });
 }

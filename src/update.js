@@ -33,6 +33,9 @@ async function find({ fetch, version, electron, key = PUBLIC_KEY }) {
   return { version: update.version, files: update.files };
 }
 
+// Marks what came after `since`, the version before the last update. Without it (an app from before 1.6.0) only the newest is new.
+const markNew = (news, since) => news.map((n, i) => ({ ...n, isNew: since ? newer(n.version, since) : i === 0 }));
+
 // Writes everything next to the app first, so a full disk or a locked file leaves the working version alone.
 function install(dir, files) {
   const next = `${dir}.new`, old = `${dir}.old`;
@@ -46,10 +49,17 @@ function install(dir, files) {
   try { fs.rmSync(old, { recursive: true, force: true }); } catch { /* gone with the next update */ }
 }
 
+// The addon in the game folder compared with the one it should be. dir: its folder in WoW. files: name -> contents of the new one.
+function compareAddon(dir, files) {
+  const versionOf = (toc) => /^## Version: *(\S+)/m.exec(toc ?? '')?.[1] ?? null, read = (name) => { try { return fs.readFileSync(path.join(dir, name)); } catch { return null; } };
+  const installed = fs.existsSync(dir);
+  return { installed, version: installed ? versionOf(read('TeamBuilder.toc')) : null, next: versionOf(files['TeamBuilder.toc']), same: Object.entries(files).every(([name, contents]) => read(name)?.equals(contents)) };
+}
+
 // The file for a release, made by scripts/release.mjs.
 function pack({ version, electron, files }, privateKey) {
   const body = zlib.gzipSync(JSON.stringify({ version, electron, files }));
   return JSON.stringify({ data: body.toString('base64'), signature: crypto.sign(null, body, privateKey).toString('base64') });
 }
 
-module.exports = { find, install, pack, newer, RELEASES };
+module.exports = { compareAddon, find, install, markNew, pack, newer, RELEASES };

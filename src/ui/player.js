@@ -63,14 +63,14 @@ function dungeonTable(player, dungeons, state) {
   const cell = (main, note) => el('td', {}, main, note ? el('small', {}, note) : null);
   const time = (ms) => el('span', { class: 'num' }, ms ? clock(ms) : '–');
   const score = (n) => el('span', { class: 'num' }, n ? n.toFixed(1) : '–');
-  const key = (run) => el('span', { class: `num ${run.timed === false ? 'quiet' : ''}` }, `+${run.level}`);
+  const key = (run) => el('span', { class: `num ${run.timed === false ? 'quiet' : ''}` }, keyText(run, run.limit ?? limitOf(run.dungeon, state)));
   const lines = ({ name, icon }) => {
     const logs = (player.logs?.data?.list ?? []).filter((l) => same(l.dungeon, name)), history = player.history.filter((r) => same(r.dungeon, name));
     const listed = rio?.data?.best.find((r) => same(r.dungeon, name)), best = listed ?? logs[0], open = isOpen(player, name);
     const spec = best && (best.spec ?? history.find((r) => r.level === best.level && r.ms === best.ms)?.spec);
     const [top] = [...logs].sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0) || b.percent - a.percent);
     const missing = notAsked(player, name, state);
-    const toggle = () => { unfolded.set(`${player.key} ${name}`, !open); showPlayer(lastState); };
+    const toggle = () => { unfolded.set(`${player.key} ${name}`, !open); keepFocus(() => showPlayer(lastState)); };
     const runs = [...logs, ...history.filter((r) => r.percent === undefined).map((r) => ({ ...r, date: r.start }))].sort((a, b) => b.level - a.level || b.date - a.date);
     return [
       el('tr', { class: `dungeon ${name === state.dungeon ? 'here' : ''}`, 'data-at': name, onclick: toggle },
@@ -138,7 +138,7 @@ function detail(player, state) {
         REASONS[player.status] ? el('div', { class: 'reason' }, `Application: ${REASONS[player.status]}`) : null),
       el('div', { class: 'total' }, el('div', { class: 'num', style: scoreStyle(player) }, score ? String(Math.round(score)) : '–'), el('div', { class: 'quiet' }, 'Mythic+ score'), ...otherScores(player).map(([value, text, strong]) => el('div', { class: strong ? 'racial' : 'quiet' }, el('b', {}, value), ` ${text}`)))),
     el('div', { class: 'links' },
-      el('button', { id: 'refresh-player', title: 'Get the latest for this player only. Uses far fewer Warcraft Logs points than Refresh all.', onclick: () => api.refreshPlayer(player.key), disabled: busy }, busy ? 'Refreshing…' : 'Refresh'),
+      el('button', { id: 'refresh-player', title: 'Asks again for this player, even when the logs are new. Costs 1 Warcraft Logs point per loaded dungeon.', onclick: () => api.refreshPlayer(player.key), disabled: busy }, busy ? 'Refreshing…' : `Refresh ${player.name}`),
       el('button', { title: 'For /w in the game', onclick: async (e) => { const b = e.target; await api.copyName(player.key); b.textContent = 'Copied'; } }, `Copy ${player.name}-${player.realm}`),
       ...(data ? [
       el('button', { onclick: () => api.open(data.url) }, 'Raider.IO'),

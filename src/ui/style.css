@@ -1,14 +1,18 @@
 :root {
   --ground: #1a1816; --raised: #25221e; --line: #38332c; --text: #f3eee4; --quiet: #aca393; --gold: #e8c46a; --bad: #ff8d76;
+  --button: #373129; --edge: #7a7062;
   font: 14px/1.4 "Avenir Next", "Bahnschrift", "Segoe UI", sans-serif; color: var(--text); background: var(--ground);
   color-scheme: dark; font-variant-numeric: tabular-nums;
 }
 * { box-sizing: border-box; }
 body { margin: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; cursor: default; user-select: none; }
 button, input, textarea { font: inherit; color: inherit; }
-button { border: 0; background: none; padding: 5px 10px; border-radius: 6px; cursor: pointer; }
-button:hover { background: var(--line); }
+button { border: 0; background: var(--button); box-shadow: inset 0 0 0 1px var(--edge); padding: 5px 10px; border-radius: 6px; cursor: pointer; }
+button:hover { background: #4b4338; box-shadow: inset 0 0 0 1px var(--quiet); }
+.row:hover, .link:hover, .dungeons th button:hover, .action:hover { box-shadow: none; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.filters button[aria-pressed=true]:focus-visible, .picker button[aria-pressed=true]:focus-visible, .steps button[aria-pressed=true]:focus-visible, .action:focus-visible { outline: 2px solid #1a1816; outline-offset: -4px; } /* gold does not show on gold */
+.list .row[aria-current=true]:focus-visible, .filters #slim[aria-pressed=true]:focus-visible, .tabs button[aria-pressed=true]:focus-visible, .mine #characters button[aria-pressed=true]:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
 [hidden] { display: none !important; }
 .quiet { color: var(--quiet); }
 .bad { color: var(--bad); }
@@ -16,11 +20,17 @@ button:hover { background: var(--line); }
 ::-webkit-scrollbar { width: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--line); border: 3px solid transparent; background-clip: padding-box; border-radius: 5px; }
 
-.bar { display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 4px 8px 4px 14px; -webkit-app-region: drag; }
-.bar button { -webkit-app-region: no-drag; color: var(--quiet); }
-.bar button:hover { color: var(--text); }
+.bar { display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 4px 8px 4px 14px; -webkit-app-region: drag; }
+body:has(#large[open]) .bar { -webkit-app-region: no-drag; } /* or Windows takes a click on Close, which lies over it, as dragging the window */
+.bar button { -webkit-app-region: no-drag; }
 .wide .bar { border-bottom: 1px solid var(--line); }
-.status { flex: 1; min-width: 0; font-weight: 600; }
+.listed { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; }
+.status { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 600; }
+.status > span { min-width: 0; }
+.status b, .status small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status b { font-size: 15px; font-weight: 600; line-height: 1.25; color: var(--text); }
+.status small { font-size: 12px; font-weight: 400; line-height: 1.3; }
+.status[data-level=ok] small { color: var(--quiet); }
 .status[data-level=error] { color: var(--bad); }
 .status[data-level=warn] { color: var(--gold); }
 
@@ -85,19 +95,26 @@ button:hover { background: var(--line); }
 .empty { padding: 20px 8px; margin: 0; color: var(--quiet); max-width: 46ch; }
 .columns { flex: 1; display: flex; min-height: 0; }
 .list { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.wide .list { flex: none; width: 290px; border-right: 1px solid var(--line); padding-top: 8px; }
-.listed-key { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; flex: none; margin: 0 12px 10px; padding: 12px 16px; background: var(--raised); border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: 8px; }
-.listed-key h2 { flex: 1 1 125px; margin: 0; font-size: 24px; line-height: 1.15; font-weight: 650; overflow-wrap: anywhere; }
+.wide .list { flex: none; width: 322px; border-right: 1px solid var(--line); padding-top: 8px; }
+.listed-key { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; flex: none; margin: 0 12px 10px; padding: 12px 16px; background: var(--raised); border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: 8px; }
+.listed-icon { flex: none; width: 30px; height: 30px; border-radius: 6px; }
+.listed-key h2 { flex: 1 1 100px; margin: 0; font-size: 24px; line-height: 1.15; font-weight: 650; overflow-wrap: anywhere; }
 .key-level { min-width: 60px; padding: 2px 8px; border-radius: 6px; background: var(--ground); color: var(--gold); font-size: 24px; font-weight: 700; text-align: center; white-space: nowrap; }
 .wide .listed-key { padding: 10px 12px; }
 .wide .listed-key h2 { font-size: 20px; }
 .pane { flex: 1; min-width: 0; display: flex; }
 .pane > div { flex: 1; min-width: 0; }
-.wide .list .row { grid-template-columns: 38px 1fr 58px; }
+/* Next to an open panel: the same as in the wide list, with the key, the bars and the parse under the name. */
+.wide .list .row { grid-template-columns: 38px 26px minmax(0, 1fr) 66px; gap: 0 8px; padding-bottom: 9px; }
+.wide .list .row > .portrait, .wide .list .row > .face, .wide .list .row > .who, .wide .list .row > .score { grid-row: 1; }
+.wide .list .row > .who { grid-column: 2 / 4; }
+.wide .list .row > .score { grid-column: 4; }
+.wide .list .row > .line { grid-row: 2; grid-column: 2 / 5; }
+.wide .list .row > .here { grid-row: 3; grid-column: 1 / 3; }
+.wide .list .row > .strip { grid-row: 3; grid-column: 3; }
+.wide .list .row > .parse { grid-row: 3; grid-column: 4; }
+.wide .list .row > .with { grid-row: 4; grid-column: 1 / 5; }
 .wide .list .score small { font-size: 11px; }
-.brief { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: var(--quiet); }
-.row .brief .num { font-size: inherit; line-height: inherit; color: var(--text); }
-.row .brief small { display: inline; margin-left: 4px; }
 
 /* One player */
 .detail { flex: 1; overflow-y: auto; padding: 24px 28px 40px; }
@@ -109,8 +126,6 @@ button:hover { background: var(--line); }
 .person .total { text-align: right; }
 .person .total .num { font-size: 40px; line-height: 1; }
 .links { display: flex; gap: 8px; margin: 16px 0 0; }
-.links button { background: var(--raised); }
-.links button:hover { background: var(--line); }
 
 .detail h3 { margin: 28px 0 4px; font-size: 15px; font-weight: 600; }
 .runs { display: grid; grid-template-columns: 32px minmax(130px, 1.3fr) 64px 118px minmax(180px, 2fr); column-gap: 14px; }
@@ -152,7 +167,7 @@ button:hover { background: var(--line); }
 .dungeons .dungeon { cursor: pointer; }
 .dungeons .dungeon:hover { background: var(--raised); }
 .dungeons button { display: flex; align-items: center; gap: 10px; padding: 0 6px; text-align: left; }
-.dungeons button:hover { background: none; }
+.row, .link, .dungeons th button { background: none; box-shadow: none; } /* a whole row, a link in text or a heading, not a button to look at */
 .dungeons .dungeon button { font-size: 15px; font-weight: 600; }
 .dungeons .here th button { color: var(--gold); }
 .dungeons img { width: 34px; height: 34px; border-radius: 6px; }
@@ -165,9 +180,7 @@ button:hover { background: var(--line); }
 .dungeons .run .num { font-size: 16px; }
 .sitelinks { display: flex; justify-content: flex-end; gap: 12px; }
 .dungeons .sitelinks button { padding: 0; font-size: 13px; }
-button.load, .dungeons .dungeon button.load { display: inline-block; padding: 4px 12px; border-radius: 6px; background: var(--raised); font-size: 13px; font-weight: 500; }
-button.load:hover, .dungeons .dungeon button.load:hover { background: var(--line); }
-.dungeons .dungeon:hover button.load:not(:hover) { background: var(--ground); }
+button.load, .dungeons .dungeon button.load { display: inline-block; padding: 4px 12px; border-radius: 6px; font-size: 13px; font-weight: 500; }
 .title { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 
 .settings { flex: 1; overflow-y: auto; padding: 24px max(28px, calc(50% - 300px)); }
@@ -181,24 +194,45 @@ button.load:hover, .dungeons .dungeon button.load:hover { background: var(--line
 .settings input, .settings textarea { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; }
 .link { padding: 0; text-decoration: underline; text-underline-offset: 3px; }
 .link:hover { background: none; color: var(--gold); }
-.action { background: var(--gold); color: #1a1816; font-weight: 600; padding: 7px 16px; }
+.action { background: var(--gold); box-shadow: none; color: #1a1816; font-weight: 600; padding: 7px 16px; }
 .action:hover { background: #f4d88e; }
 .note { color: var(--gold); }
 
 /* Filters */
-button:disabled { color: var(--quiet); cursor: default; }
+button:disabled, button:disabled:hover { color: var(--quiet); background: none; box-shadow: inset 0 0 0 1px var(--line); cursor: default; }
 .filters { display: flex; align-items: center; gap: 5px; padding: 0 12px 8px; }
-.filters button, .picker button { padding: 3px 11px; background: var(--raised); font-size: 13px; }
-.filters button:hover, .picker button:hover { background: var(--line); }
+.filters button, .picker button { padding: 3px 11px; font-size: 13px; }
+.filters button[aria-pressed=true], .picker button[aria-pressed=true], .tabs button[aria-pressed=true], .steps button[aria-pressed=true] { box-shadow: none; }
 .filters button[aria-pressed=true], .picker button[aria-pressed=true] { background: var(--gold); color: #1a1816; font-weight: 600; }
-.filters #classes { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filters #classes { position: relative; min-width: 0; padding-right: 26px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .filters #classes[aria-expanded=true] { outline: 2px solid var(--gold); outline-offset: -2px; }
+/* Joined buttons are one choice: which roles, or the key level between its - and +. */
+.group { display: flex; flex: none; gap: 0; border-radius: 6px; background: var(--button); box-shadow: inset 0 0 0 1px var(--edge); }
+.group button { display: flex; flex: 1; align-items: center; justify-content: center; gap: 6px; background: none; box-shadow: none; }
+.group button:not(:first-child) { border-left: 1px solid var(--edge); border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.group button:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.group .role { position: static; width: 13px; height: 13px; padding: 0; background: none; }
+.group .role svg { width: 13px; height: 13px; }
+.group [aria-pressed=true] .role svg { fill: #1a1816; }
+#classes::after { content: ''; position: absolute; right: 10px; top: calc(50% - 2px); border: 4px solid transparent; border-top: 5px solid currentColor; border-bottom: 0; }
+#classes[aria-expanded=true]::after { transform: rotate(180deg); }
 .key { display: flex; align-items: center; gap: 7px; margin-left: auto; white-space: nowrap; font-size: 13px; }
-.picker { flex: 1; overflow-y: auto; padding: 0 12px 8px; }
-.picker > div { display: grid; grid-template-columns: 124px repeat(4, 1fr); gap: 4px; margin-bottom: 4px; }
+.group button:not([aria-pressed=true]):hover { background: #4b4338; }
+.group small { font-size: 12px; opacity: .75; }
+.wide .list .group { flex: 1 0 100%; }
+.wide .list .group button { padding: 3px 4px; }
+.wide .list .row > .parse > .flag, .wide .list .row > .parse > .quiet { font-size: 11.5px; }
+#hide { margin-left: 10px; }
+#refresh { margin: 8px 12px 0 0; }
+#pick, #findupdate, #testkey { padding: 7px 16px; }
+.wide .list #classes { flex: 1; text-align: left; }
+.picker { flex: none; max-height: 50%; overflow-y: auto; padding: 0 12px 8px; }
+.picker > div { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
 .picker button { text-align: left; white-space: nowrap; }
-.picker button:first-child { color: var(--class); font-weight: 600; background: none; }
+.picker button:first-child { width: 112px; color: var(--class); font-weight: 600; }
+.picker button:first-child, #characters button { background: var(--ground); } /* some class colours are too dark for the button fill */
 .picker button:first-child[aria-pressed=true] { color: #1a1816; background: var(--gold); }
+.filtered button { padding: 3px 11px; font-size: 13px; color: var(--text); }
 .filtered { display: flex; align-items: center; justify-content: space-between; margin: 0 8px 4px; color: var(--gold); }
 
 .row em { margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--gold); }
@@ -214,8 +248,9 @@ button:disabled { color: var(--quiet); cursor: default; }
 .weights > div { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 9px 0; border-top: 1px solid var(--line); }
 .weights > div:first-child { border-top: 0; }
 .weights small { display: block; }
-.steps { display: flex; flex: none; padding: 2px; border-radius: 8px; background: var(--raised); }
-.steps button { padding: 4px 12px; font-size: 13px; }
+.steps { display: flex; flex: none; padding: 2px; border-radius: 8px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--edge); }
+.steps button { padding: 4px 12px; font-size: 13px; background: none; box-shadow: none; }
+.steps button:not([aria-pressed=true]):hover { background: var(--line); }
 .steps button[aria-pressed=true] { background: var(--gold); color: #1a1816; font-weight: 600; }
 
 /* Row extras */
@@ -231,23 +266,34 @@ button:disabled { color: var(--quiet); cursor: default; }
 .person .role svg { width: 16px; height: 16px; }
 .row > .line { grid-column: 2 / 5; display: flex; gap: 12px; min-height: 17px; margin-top: 2px; font-size: 12px; color: #d3ccc0; }
 .row .line b { font-size: 12px; color: var(--text); }
-.row:not(:has(> .line)) > *, .wide .list .row > * { grid-row: 1; }
+.row:not(:has(> .line)) > * { grid-row: 1; }
 .row small.racial { color: var(--gold); font-weight: 600; }
 .wide .list .row em { display: block; margin: 0; line-height: 1.3; }
 #trouble { font-size: 13px; }
 
 /* People who applied together: one block in a colour of its own */
-.row.first, .row.middle, .row.last { position: relative; border-radius: 0; background: color-mix(in srgb, var(--group) 13%, var(--ground)); }
+/* Where names start, for the line inside a group. */
+.wide .list { --names: 54px; }
+.slim .list { --names: 48px; }
+.slim.wide .list { --names: 43px; }
+/* One frame per application: a line between single players, a closed frame around a group, because you accept or decline it as one. */
+.row { position: relative; }
+.row + .row::after { content: ''; position: absolute; top: 0; left: 8px; right: 8px; border-top: 1px solid #4a4439; pointer-events: none; }
+.row.first::after, .row.last + .row::after, .row[aria-current=true]::after, .row[aria-current=true] + .row::after { display: none; } /* a frame is already there */
+.row.middle::after, .row.last::after { left: var(--names, 58px); border-color: color-mix(in srgb, var(--group) 30%, var(--ground)); }
+.row.first, .row.middle, .row.last { border-radius: 0; background: color-mix(in srgb, var(--group) 13%, var(--ground)); }
 .row.first:hover, .row.middle:hover, .row.last:hover { background: color-mix(in srgb, var(--group) 22%, var(--ground)); }
 .row.first[aria-current=true], .row.middle[aria-current=true], .row.last[aria-current=true] { background: color-mix(in srgb, var(--group) 30%, var(--ground)); outline-color: var(--group); }
-.row.first { margin-top: 4px; border-radius: 6px 6px 0 0; }
-.row.last { margin-bottom: 4px; border-radius: 0 0 6px 6px; }
-.row.first::before, .row.middle::before, .row.last::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: 4px solid var(--group); }
-.row.first::before { border-top-left-radius: 6px; }
-.row.last::before { border-bottom-left-radius: 6px; }
+.row.first { margin-top: 6px; border-radius: 6px 6px 0 0; }
+.row.last { margin-bottom: 6px; border-radius: 0 0 6px 6px; }
+.row.first::before, .row.middle::before, .row.last::before { content: ''; position: absolute; inset: 0; border: 0 solid color-mix(in srgb, var(--group) 60%, var(--ground)); border-left: 4px solid var(--group); border-right-width: 1px; pointer-events: none; }
+.row.first::before { border-top-width: 1px; border-radius: 6px 6px 0 0; }
+.row.last::before { border-bottom-width: 1px; border-radius: 0 0 6px 6px; }
 .row .together-tag { color: var(--group); }
+.row .relation { color: #7fdc6a; }
+.row small.over { color: var(--bad); }
 
-.reliability small { display: block; }
+.reliability small, .numbers .reliability small { display: block; white-space: normal; }
 
 /* Raid bars: parse, then how often they killed the boss */
 .strip.counted { height: 74px; }
@@ -259,6 +305,9 @@ button:disabled { color: var(--quiet); cursor: default; }
 #characters button[aria-pressed=true] { background: var(--line); outline: 1.5px solid var(--class, var(--gold)); outline-offset: -1.5px; color: var(--class, var(--text)); }
 .mine { display: flex; flex-direction: column; padding-top: 10px; }
 .mine .filters, .wide .list .filters { flex-wrap: wrap; }
+#range { display: flex; align-items: center; gap: 6px; margin-left: 14px; white-space: nowrap; font-size: 13px; }
+select { padding: 3px 6px; border: 1px solid var(--edge); border-radius: 6px; background: var(--button); color: inherit; font: inherit; cursor: pointer; }
+select:hover { background: #4b4338; }
 #kind { gap: 2px; }
 #kind button { width: auto; padding: 3px 11px; }
 #addform input { width: 230px; padding: 4px 10px; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; }
@@ -293,23 +342,20 @@ button:disabled { color: var(--quiet); cursor: default; }
 /* Damage or healing switch */
 .links { align-items: center; }
 .links .steps { margin-left: auto; }
-.links .steps button { background: none; }
-#kind .steps button { width: auto; padding: 3px 12px; background: none; }
+#kind .steps button { width: auto; padding: 3px 12px; }
 .steps button[aria-pressed=true], .links .steps button[aria-pressed=true], #kind .steps button[aria-pressed=true] { background: var(--gold); color: #1a1816; }
 .numbers th:first-child { width: 26%; }
 
 /* Tabs in the title bar, and the list next to an open tab */
 .bar button { white-space: nowrap; }
-.tabs { display: flex; gap: 4px; -webkit-app-region: no-drag; }
-.tabs button[aria-pressed=true] { background: var(--gold); color: #1a1816; font-weight: 600; }
+.tabs { display: flex; gap: 6px; -webkit-app-region: no-drag; }
+/* Where you are and how the list looks: quieter than a filter that hides people. */
+.tabs button[aria-pressed=true], .filters #slim[aria-pressed=true] { background: #4b4338; box-shadow: inset 0 0 0 1px var(--gold); color: var(--gold); font-weight: 600; }
 .tabs button { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
-.wide .list #yourkey { margin-left: 0; }
-.wide .picker > div { grid-template-columns: 1fr 1fr; margin-bottom: 10px; }
-.wide .picker button:first-child { grid-column: 1 / -1; }
+.list #slim { margin-left: auto; }
 .settings #keypart + h2 { margin-top: 32px; }
 .settings > :not(:first-child) h2 { margin-top: 32px; }
 .age { margin-left: 14px; font-size: 12.5px; }
-#refresh { margin-right: 12px; }
 .settings h3 { margin: 18px 0 2px; font-size: 15px; font-weight: 600; color: var(--gold); }
 
 /* WoW's leaver mark */
@@ -329,3 +375,70 @@ button:disabled { color: var(--quiet); cursor: default; }
 .rate { display: block; height: 3px; margin-top: 3px; border-radius: 2px; background: linear-gradient(to right, #b3a994 var(--rate), var(--line) var(--rate)); }
 .numbers .title { align-items: center; margin-top: 4px; }
 .numbers .title .key { flex: none; }
+
+/* Slim: one line per applicant, three next to an open panel. Order: who, score, key here, all keys, damage, parse.
+   The levels under the dungeon bars are left out, pointing at a bar still shows them. Crowded names take a second line. */
+.slim .list .row { grid-template-columns: 28px minmax(150px, 1fr) 104px 168px 120px 76px 102px; gap: 0 12px; padding: 4px 8px; }
+.slim .list .row > * { grid-row: 1; }
+.slim .row .portrait { width: 28px; height: 28px; border-radius: 5px; }
+.slim .row .role { right: -4px; bottom: -3px; width: 15px; height: 15px; }
+.slim .row .role svg { width: 9px; height: 9px; }
+.slim .row .num { font-size: 17px; }
+.slim .row > .who, .slim .row > .score, .slim .row > .here > span, .slim .row > .parse > span { display: flex; align-items: baseline; gap: 7px; }
+.slim .row > .who { flex-wrap: wrap; row-gap: 0; }
+.slim .row > .who > * { flex: none; }
+.slim .row > .who > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.slim .row > .who > small { flex: 0 1 auto; min-width: 0; }
+.slim .list .row em { display: inline; margin: 0; }
+.slim .row > .score { flex-direction: row-reverse; justify-content: flex-start; }
+.slim .row > .strip { grid-column: 5; }
+.slim .row > .strip:not(.counted) { height: 24px; }
+.slim .row > .strip.counted { height: 54px; }
+.slim .row > .strip:not(.counted) small { display: none; }
+.slim .row > .line { grid-column: 6; min-height: 0; margin: 0; justify-content: flex-end; }
+.slim .row > .line .quiet { display: none; }
+.slim .row > .parse { grid-column: 7; }
+.slim .row > .with { grid-row: 3; grid-column: 2 / -1; }
+
+.slim.wide .list .row { grid-template-columns: 28px 70px 68px minmax(0, 1fr) auto; gap: 1px 7px; padding: 5px 8px; }
+.slim.wide .list .row > .face { grid-row: 1 / 4; grid-column: 1; }
+.slim.wide .list .row > .who { grid-row: 1; grid-column: 2 / 5; }
+.slim.wide .list .row > .score { display: contents; }
+.slim.wide .list .row > .score > * { grid-column: 5; text-align: right; }
+.slim.wide .list .row > .score > .num { grid-row: 1; align-self: start; }
+.slim.wide .list .row > .score > small { grid-row: 2; align-self: center; }
+.slim.wide .list .row > .here { grid-row: 2; grid-column: 2 / 5; }
+.slim.wide .list .row > .strip { grid-row: 3; grid-column: 2; }
+.slim.wide .list .row > .strip:not(.counted) { height: 16px; align-self: center; }
+.slim.wide .list .row > .line { grid-row: 3; grid-column: 3; }
+.slim.wide .list .row > .parse { grid-row: 3; grid-column: 4 / 6; }
+.slim.wide .list .row > .parse > span { justify-content: flex-end; }
+.slim.wide .list .row > .strip.counted { grid-row: 4; grid-column: 2 / 6; }
+.slim.wide .list .row:has(> .counted) > .here { grid-row: 3; grid-column: 2 / 4; }
+.slim.wide .list .row > .with { grid-row: 5; grid-column: 2 / 6; }
+.slim.wide .list .row .num { font-size: 16px; }
+
+/* Update screen */
+.updates .part { margin: 14px 0; padding: 12px 16px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); }
+.updates .part h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--quiet); }
+.updates .part > b { font-size: 21px; }
+.updates .part p { margin: 2px 0 8px; }
+.updates .part button { margin-right: 8px; }
+.updates .choice { display: flex; align-items: center; gap: 8px; }
+.updates .new { border-color: var(--gold); }
+.updates summary { cursor: pointer; }
+.updates summary > * { margin-left: 8px; }
+.updates summary b { font-size: 18px; }
+.updates .mark { padding: 1px 7px; border-radius: 4px; background: var(--gold); color: var(--ground); font-size: 12px; font-weight: 700; }
+.updates .shots { display: flex; gap: 12px; margin-bottom: 6px; }
+.updates details:only-of-type .shots { flex-direction: column; } /* room for large ones */
+.updates figure { flex: 1; margin: 6px 0 0; }
+.updates figure button { display: block; width: 100%; margin: 4px 0 0; padding: 0; overflow: hidden; cursor: zoom-in; }
+.updates figure img { display: block; width: 100%; aspect-ratio: auto 2060 / 960; }
+.updates figure *, #large * { user-select: none; -webkit-user-drag: none; -webkit-tap-highlight-color: transparent; } /* or a click can turn the picture blue */
+#large { max-width: 100vw; max-height: 100vh; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); color: var(--text); }
+#large::backdrop { background: rgb(0 0 0 / .7); }
+#large img { display: block; max-width: calc(100vw - 40px); max-height: calc(100vh - 80px); margin-top: 8px; cursor: zoom-out; }
+.versions h2:focus { outline: none; } /* only focused so the keyboard starts here */
+
+#textsize { display: inline-flex; flex-wrap: wrap; }

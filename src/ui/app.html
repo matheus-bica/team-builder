@@ -1,16 +1,17 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src https://cdn.raiderio.net https://render.worldofwarcraft.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src https://cdn.raiderio.net https://render.worldofwarcraft.com https://github.com https://release-assets.githubusercontent.com">
 <title>Team Builder</title>
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="style.css">
 <body>
   <header class="bar">
-    <span class="status" role="status"></span>
+    <div class="listed">
+      <span class="status" role="status"></span>
+    </div>
     <span id="trouble" class="quiet"></span>
-    <button class="action" id="update" hidden></button>
-    <button id="refresh">Refresh all</button>
+    <button class="action" id="update" data-panel="update" hidden></button>
     <nav class="tabs" aria-label="Open next to the list">
       <button data-panel="player" hidden></button>
       <button data-panel="me">My parses</button>
@@ -22,12 +23,14 @@
   <div class="columns">
     <section class="list" aria-label="Applicants">
       <section class="listed-key" aria-labelledby="listed-dungeon" hidden>
+        <img class="listed-icon" alt="" hidden>
         <h2 id="listed-dungeon"></h2>
         <span class="key-level" id="target" aria-live="polite"></span>
       </section>
       <div class="filters">
-        <button data-role="TANK">Tank</button><button data-role="HEALER">Healer</button><button data-role="DAMAGER">DPS</button>
-        <button id="classes" aria-expanded="false">Class or spec</button>
+        <span class="group" role="group" aria-label="Show only these roles"><button data-role="TANK">Tank</button><button data-role="HEALER">Healer</button><button data-role="DAMAGER">DPS</button></span>
+        <button id="classes" aria-expanded="false" title="Show only some classes or specs, from those who applied">Class or spec</button>
+        <button id="slim" aria-pressed="false" title="Shorter rows, to see more applicants at once">Slim</button>
       </div>
       <section class="picker" hidden></section>
       <main class="rows"></main>
@@ -44,6 +47,7 @@
         <div class="filters">
           <span id="characters"></span>
           <button id="add" aria-expanded="false">Add character</button>
+          <span id="range" role="group" aria-label="Key levels to look at">Keys <select id="from" aria-label="From key level"></select> to <select id="to" aria-label="To key level"></select></span>
           <span class="key" id="kind"></span>
         </div>
         <form id="addform" class="filters" hidden>
@@ -52,7 +56,14 @@
         </form>
         <div class="numbers"></div>
       </div>
+      <div class="settings updates" data-part-of="update" hidden></div>
+      <div class="settings updates versions" data-part-of="versions" hidden></div>
       <div class="settings" data-part-of="settings" hidden>
+        <h2>Text size</h2>
+        <p>Choose the size to start from. Then stretch the window and everything grows along.</p>
+        <div class="steps" id="textsize" role="group" aria-label="Text size"></div>
+        <p class="quiet" id="sizenote"></p>
+
         <h2>Ranking</h2>
         <p>What decides the order of applicants. Roles your group still needs always come first.</p>
         <h3>Keys</h3>
@@ -85,7 +96,7 @@
 
         <h2>WoW folder and addon</h2>
         <p id="folder" class="quiet"></p>
-        <button class="action" id="pick">Choose folder</button>
+        <button id="pick">Choose folder</button>
         <button class="action" id="install">Install addon</button>
         <p id="installed" role="status" class="note"></p>
 
@@ -94,12 +105,14 @@
 
         <h2>Updates</h2>
         <p id="version" class="quiet"></p>
-        <button class="action" id="findupdate"></button>
+        <button id="findupdate"></button>
+        <button data-panel="versions">Versions</button>
         <p id="updatenote" role="status" class="note"></p>
         <button class="link" id="quit">Quit Team Builder</button>
       </div>
     </section>
   </div>
+  <dialog id="large" aria-label="Larger picture"><button autofocus>Close</button><img alt=""></dialog>
   <script src="common.js"></script>
   <script src="list.js"></script>
   <script src="player.js"></script>

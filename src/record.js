@@ -7,7 +7,7 @@ function mergeRuns(raiderio, logged) {
   const runs = raiderio.map((r) => ({ ...r })), known = [...runs];
   for (const run of logged) {
     const twin = known.find((r) => plain(r.dungeon) === plain(run.dungeon) && r.level === run.level && Math.abs(r.start - run.start) < SAME_RUN);
-    if (twin) Object.assign(twin, { percent: run.percent, log: run.log });
+    if (twin) Object.assign(twin, { percent: run.percent, amount: run.amount, log: run.log });
     else runs.push(run);
   }
   return runs.sort((a, b) => b.start - a.start);
@@ -25,4 +25,13 @@ function keyRecord(runs) {
   return [...groups.values()].sort((a, b) => b.level - a.level || b.tried - a.tried);
 }
 
-module.exports = { keyRecord, mergeRuns };
+// The best of the runs in one dungeon, from any site or the game. Over time counts one level less, like in the order of the list.
+// limit: the dungeon's timer. A key goes up 2 levels with 20% of it left and 3 with 40%, so the time tells the upgrades.
+function bestRun(runs, limit) {
+  const worth = (r) => (r.timed === false ? r.level - 1 : r.level);
+  const [best] = runs.filter(Boolean).map((r) => (r.ms && limit ? { ...r, limit, timed: r.ms <= limit, upgrades: r.ms > limit ? 0 : r.ms <= limit * 0.6 ? 3 : r.ms <= limit * 0.8 ? 2 : 1 } : { ...r, limit: r.limit ?? null }))
+    .sort((a, b) => worth(b) - worth(a) || (b.timed !== false) - (a.timed !== false) || (a.ms ?? Infinity) - (b.ms ?? Infinity));
+  return best ? { level: best.level, timed: best.timed !== false, upgrades: best.upgrades, ms: best.limit ? best.ms : null, limit: best.limit } : null;
+}
+
+module.exports = { bestRun, keyRecord, mergeRuns };

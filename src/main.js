@@ -5,13 +5,16 @@ const path = require('node:path');
 const { parseMessage, parsePaste } = require('./message');
 const { createTracker } = require('./tracker');
 const { createWatcher } = require('./watcher');
+const { createLogReader } = require('./gamelog');
 const { createLookup, KEEP, DIFFICULTIES, findDungeon, sameDungeon, useDungeon } = require('./lookup');
-const { keyRecord, mergeRuns } = require('./record');
+const { bestRun, keyRecord, mergeRuns } = require('./record');
 const { teamStats } = require('./teams');
 const { indexRuns, playedWith } = require('./together');
 const own = require('./own');
 const updates = require('./update');
+const textSize = require('./textsize');
 const { version } = require('../package.json');
+const NEWS = require('./news.json');
 const { DEFAULTS, RAID_DEFAULTS, rank, matches, openRoles } = require('./rank');
 
 const HOTKEY = 'CommandOrControl+Shift+L', MY_HOTKEY = 'CommandOrControl+Shift+Y';
@@ -87,25 +90,32 @@ let selected = null, jump = null, notice = null;
 const NO_FILTER = { roles: [], classes: [] };
 let filter = NO_FILTER;
 let win, tick, hiddenByUser = false, wanted = false; // wanted: opened by hand, so it stays when the listing closes
-let panel = null; // what is open to the right of the list: 'player', 'me', 'settings' or nothing
+const justUpdated = settings.addonNews !== undefined || Boolean(settings.version && settings.version !== version); // by its own update, or by a full download
+let panel = justUpdated ? 'update' : null; // what is open to the right of the list: 'player', 'me', 'settings', 'update', 'versions' or nothing
 
 // ---- what the window shows
 
-let unread = []; // times of recent pictures without a readable code
+let unread = []; // times something from WoW could not be read
 let setup = settings.addonNews ?? ''; // what the last setup step answered
-save({ addonNews: undefined });
+save({ addonNews: undefined, ...(settings.version !== version && { version, updatedFrom: settings.version }) }); // also after a full download
+const news = updates.markNew(NEWS, settings.updatedFrom);
 const ADDON = path.join(__dirname, '..', 'addon', 'TeamBuilder'), addonDir = () => path.join(wowDir(), 'Interface', 'AddOns', 'TeamBuilder');
-const sameFile = (name) => { try { return fs.readFileSync(path.join(ADDON, name)).equals(fs.readFileSync(path.join(addonDir(), name))); } catch { return false; } };
+// The app and the addon share one message format, so they are always updated together.
+function addonState() {
+  const inUpdate = Object.entries(update?.files ?? {}).filter(([name]) => name.startsWith('addon/TeamBuilder/')).map(([name, contents]) => [path.basename(name), Buffer.from(contents, 'base64')]);
+  const files = Object.fromEntries(inUpdate.length ? inUpdate : fs.readdirSync(ADDON).map((name) => [name, fs.readFileSync(path.join(ADDON, name))]));
+  return { ...updates.compareAddon(addonDir(), files), folder: fs.existsSync(wowDir()), dir: addonDir(), note: setup };
+}
 // step: the button that solves it, as [call, text].
-function status() {
+function status(addon) {
   if (!fs.existsSync(wowDir())) return { level: 'warn', text: 'Where is WoW installed?', hint: setup || 'Choose your World of Warcraft folder, so the addon can go in there.', step: ['pickFolder', 'Choose folder'] };
   if (!tracker.current.kind) {
-    if (!fs.existsSync(addonDir())) return { level: 'warn', text: 'Add the addon to WoW', hint: setup || 'It sends your applicants to this app. One click puts it in your game folder.', step: ['installAddon', 'Install addon'] };
-    if (!fs.readdirSync(ADDON).every(sameFile)) return { level: 'warn', text: 'Update the addon', hint: setup || 'The addon in your game folder is not the one that belongs to this app.', step: ['installAddon', 'Update addon'] };
+    if (!addon.installed) return { level: 'warn', text: 'Add the addon to WoW', hint: setup || 'It sends your applicants to this app. One click puts it in your game folder.', step: ['installAddon', 'Install addon'] };
+    if (!addon.same && !update) return { level: 'warn', text: 'Update the addon', hint: setup || 'The addon in your game folder is not the one that belongs to this app.', step: ['installAddon', 'Update addon'] };
     if (setup) return { level: 'idle', text: 'Addon installed', hint: 'Restart WoW if it is running, then list your key in the Group Finder.' };
   }
   // Your own screenshots land here too, but not three in a minute without anything from the addon.
-  if (unread.filter((at) => Date.now() - at < MINUTE).length > 2) return { level: 'error', text: 'WoW sends pictures, but the app cannot read them.' };
+  if (unread.filter((at) => Date.now() - at < MINUTE).length > 2) return { level: 'error', text: 'The app cannot read what WoW sends. Type /tb pictures in the game to send it another way.' };
   if (dungeonUnknown() && seasonTimer) return { level: 'error', text: 'Raider.IO did not answer. Logs follow when it does.' };
   return tracker.status(Date.now());
 }
@@ -193,14 +203,16 @@ async function loadAlt(key) {
   await Promise.all(parts.filter(([part]) => !SETTLED.includes(results.get(key)?.[part]?.status)).map(([, load]) => load()));
 }
 
-let teamsFrom = null; // lowest key level in the team statistics, chosen by hand
+let keyRange = { from: null, to: null }; // the key levels My parses looks at
 const className = (name) => ({ DEATHKNIGHT: 'Death Knight', DEMONHUNTER: 'Demon Hunter' }[name] ?? name.charAt(0) + name.slice(1).toLowerCase());
 function viewMine(player, show) {
   const found = results.get(player.key) ?? {}, { prefix } = viewOf(player), progress = found.rio?.data?.progress ?? {};
   const ages = [found.rio?.at, found[`${prefix}logs`]?.at].filter(Boolean);
   return {
     ...show(player),
-    teams: once(`teams ${player.key}`, [found.teams?.data, teamsFrom, withRole(player).class], () => teamStats(found.teams?.data?.runs ?? [], className(withRole(player).class), teamsFrom)), teamsState: found.teams?.busy ? 'loading' : found.teams?.status,
+    range: keyRange,
+    record: once(`record ${player.key}`, [historyOf(player.key).runs, keyRange], () => keyRecord(historyOf(player.key).runs.filter((r) => r.level >= (keyRange.from ?? 0) && r.level <= (keyRange.to ?? Infinity)))),
+    teams: once(`teams ${player.key}`, [found.teams?.data, keyRange, withRole(player).class], () => teamStats(found.teams?.data?.runs ?? [], className(withRole(player).class), keyRange)), teamsState: found.teams?.busy ? 'loading' : found.teams?.status,
     minutesOld: ages.length ? Math.floor((Date.now() - Math.min(...ages)) / MINUTE) : null,
     raids: raids.filter((r) => RAIDS && r.current).sort((a, b) => b.bosses.length - a.bosses.length).map((r) => ({
       name: r.name, bosses: r.bosses,
@@ -215,12 +227,13 @@ function view() {
   const mythicSuffix = /\s*\(Mythic Keystone\)$/i;
   const listedKey = here ?? (!raid && activity && (reportedLevel || difficulty === 8 || mythicSuffix.test(activity))
     ? activity.replace(mythicSuffix, '') : null);
+  const limit = here ? [...results.values()].flatMap((f) => f.rio?.data?.best ?? []).find((r) => sameDungeon(r.dungeon, here))?.limit ?? null : null; // the same for everyone
   const show = (p) => {
     const found = results.get(p.key) ?? {}, rio = found.rio?.data;
     const done = raid && rio?.progress[raid.slug], { shown, record } = historyOf(p.key);
     return {
       ...found, ...slim(found), ...withRole(p), inGroup: players.filter((o) => o.group === p.group).length,
-      bestHere: here ? rio?.best.find((r) => sameDungeon(r.dungeon, here)) ?? null : null,
+      bestHere: here ? bestRun([p.gameBest, rio?.best.find((r) => sameDungeon(r.dungeon, here)), ...shown.filter((r) => sameDungeon(r.dungeon, here))], limit) : null, // the game is first to know a key, but not its time
       parseHere: here ? found.wcl?.data?.list.find((r) => sameDungeon(r.dungeon, here))?.percent ?? null : null,
       raid: raid ? raidShown(found, raidPart(raid)) : null,
       progress: done ? { killed: done[`${raid.difficulty.name.toLowerCase()}_bosses_killed`], total: done.total_bosses, best: done.summary } : null,
@@ -234,12 +247,14 @@ function view() {
   const open = raid ? null : openRoles(team.length ? team : [tracker.current.me ?? {}]);
   const ranked = (all) => { const ranks = rank(all, { here, target, raid, weights: raid ? raidWeights() : weights() }); return all.map((p) => ({ ...p, rank: ranks.get(p.key) })); };
   const my = panel === 'me' || selected?.startsWith('me ') ? myCharacter() : null; // costs nothing while it is closed
+  const addon = addonState();
   return {
     me: my ? viewMine(my, (p) => ({ ...ranked([show(p)])[0] })) : null,
     characters: (settings.characters ?? []).map((c) => ({ key: c.key, name: c.name, realm: c.realm, class: c.class, current: c.key === settings.me })),
-    target, listedKey, listedLevel, filter, status: status(), panel, open, region: tracker.current.region ?? settings.region ?? 'us', dungeon: here, dungeons, raid, selected, jump, notice,
+    target, listedKey, listedLevel, filter, status: status(addon), panel, open, region: tracker.current.region ?? settings.region ?? 'us', dungeon: here, dungeons, raid, selected, jump, notice,
     hotkey: process.platform === 'darwin' ? '⌘⇧L' : 'Ctrl+Shift+L',
-    update: update && { version: update.version }, updateNote, version,
+    update: update && { version: update.version, download: !update.files }, updateNote, addon, justUpdated, news: panel === 'update' || panel === 'versions' ? news : null, version,
+    textSize: { chosen: chosenSize(), now: win.webContents.getZoomFactor(), sizes: sizes() },
     settings: { built: BUILT, wowDir: wowDir(), hasKey: Boolean(settings.wclSecret), raids: RAIDS, wclId: settings.wclId ?? '', weights: weights(), raidWeights: raidWeights(), used: lookup.used(), logsBack: lookup.logsBack() },
     // People who applied together are accepted together, so one match keeps the whole group.
     players: ranked(list.map((p) => ({ ...p, passes: passed.has(p.group) }))),
@@ -358,13 +373,13 @@ async function loadMyRuns() {
 }
 
 // Applicants can come back after another key.
-const isOld = (key) => { const at = results.get(key)?.wcl?.at; return Boolean(at) && Date.now() - at > KEEP; };
+const isOld = (key) => { const found = results.get(key), at = found?.wcl?.at ?? found?.rio?.at; return Boolean(at) && Date.now() - at > KEEP; };
 
-async function lookUpAll(again = false) {
+async function lookUpAll() {
   await loadSeason();
   loadMyRuns();
   const { players } = tracker.current;
-  for (const player of again ? players : tracker.everyone) lookUp(player, again || (players.includes(player) && isOld(player.key))); // no points for renewing people who left
+  for (const player of tracker.everyone) lookUp(player, players.includes(player) && isOld(player.key)); // no points for renewing people who left
 }
 
 // Runs only while "My parses" is open.
@@ -406,6 +421,7 @@ function onText(text) {
     if (panel === 'me') lookUpMe();
     return push();
   }
+  if (app.isPackaged && message.kind === 'LISTED' && (tracker.current.kind !== 'LISTED' || message.activity !== tracker.current.activity)) checkUpdate(); // a new key, not the same one sent again
   tracker.apply(message, Date.now());
   if (panel === 'player' && !current(selected)) setPanel(null); // they joined your group, so they are no longer listed
   if (message.kind === 'CLOSED') {
@@ -420,22 +436,25 @@ function onText(text) {
   push();
 }
 
+const onUnread = () => { unread = [...unread.slice(-9), Date.now()]; push(); };
 function watch() {
   // Leftovers from while the app was closed are newer than lastActive, so they get cleaned up too.
-  tick = createWatcher({
-    dir: path.join(wowDir(), 'Screenshots'), since: settings.lastActive ?? Date.now(), onText, onUnread() { unread = [...unread.slice(-9), Date.now()]; push(); },
+  const readLog = createLogReader({ file: path.join(wowDir(), 'Logs', 'General.log'), onText, onUnread });
+  const readPictures = createWatcher({
+    dir: path.join(wowDir(), 'Screenshots'), since: settings.lastActive ?? Date.now(), onText, onUnread,
     load(file) {
       const full = nativeImage.createFromPath(file), size = full.getSize();
       const width = Math.min(size.width, 1100), height = Math.min(size.height, 1600); // the code is always in this corner
       return { bitmap: full.crop({ x: 0, y: 0, width, height }).toBitmap(), width, height };
     },
   });
+  tick = () => { readLog(); readPictures(); };
 }
 
 // ---- the window
 // One window for the list, with a side panel for player details and tabs.
 
-const SIZE = { width: 1100, height: 780, minWidth: 1030, minHeight: 480 };
+const SIZE = { minWidth: textSize.LEAST.width, minHeight: textSize.LEAST.height };
 const floatingWindow = process.platform !== 'win32';
 let mineOnly = false; // mineOnly: the shortcut opened it just for My parses
 
@@ -446,18 +465,35 @@ function fit(bounds) {
   return { x: within(bounds.x, area.x, area.width - width), y: within(bounds.y, area.y, area.height - height), width, height };
 }
 
+// The text size chosen in Settings, or 'auto'. It belongs to the window in which it was chosen: textBase.
+const chosenSize = () => settings.textSize ?? 'auto';
+const sizes = () => textSize.sizesFor(screen.getDisplayMatching(win.getBounds()).workArea);
+function applyZoom() {
+  const zoom = textSize.zoomFor(win.getBounds(), chosenSize(), settings.textBase);
+  if (Math.abs(win.webContents.getZoomFactor() - zoom) > 0.001) { win.webContents.setZoomFactor(zoom); push(); }
+}
+
 function createWindow() {
   const saved = settings.overlayBounds && { ...settings.overlayBounds, ...settings.wideSize }; // wideSize: from when the list was smaller
   win = new BrowserWindow({
-    ...SIZE, ...(saved && fit({ ...saved, width: Math.max(SIZE.minWidth, saved.width), height: Math.max(SIZE.minHeight, saved.height) })),
+    ...SIZE, ...textSize.firstWindow(screen.getPrimaryDisplay().workArea), ...(saved && fit({ ...saved, width: Math.max(SIZE.minWidth, saved.width), height: Math.max(SIZE.minHeight, saved.height) })),
     title: 'Team Builder', show: false, frame: false, alwaysOnTop: floatingWindow, fullscreenable: false, backgroundColor: '#1a1816',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
     ...(process.platform === 'darwin' ? { type: 'panel' } : {}), // a panel takes clicks without pulling WoW out of focus
   });
+  if (typeof settings.textSize === 'number' && !settings.textBase) save({ textBase: { width: win.getBounds().width, height: win.getBounds().height } }); // chosen in 1.7.0
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   const remember = () => save({ overlayBounds: win.getNormalBounds(), wideSize: undefined });
   win.on('moved', remember);
   win.on('resized', remember);
+  win.on('resize', applyZoom);
+  win.webContents.on('did-finish-load', applyZoom);
+  win.webContents.on('before-input-event', (e, { type, key, control, meta, alt }) => { // as in a browser
+    const by = { '+': 1, '=': 1, '-': -1, 0: 0 }[key];
+    if (type !== 'keyDown' || alt || by === undefined || !(process.platform === 'darwin' ? meta : control)) return;
+    e.preventDefault();
+    handlers.setTextSize(by ? textSize.nextSize(sizes(), win.webContents.getZoomFactor(), by) : 'auto');
+  });
   win.on('focus', () => {
     hiddenByUser = false;
     if (floatingWindow && !win.isAlwaysOnTop()) win.setAlwaysOnTop(true, 'screen-saver');
@@ -489,13 +525,15 @@ function hide() {
 }
 // ---- updates
 
-const UPDATE_HOURS = 6;
+const UPDATE_MINUTES = 15; // also soon enough after a failed check or a computer that slept
 let update = null, updateNote = ''; // update: { version, files }, files is null when the whole app must be downloaded
 async function checkUpdate(byHand = false) {
+  const before = update?.version;
   if (byHand) { updateNote = 'Checking…'; push(); }
   try {
     update = await updates.find({ fetch: (url, options) => net.fetch(url, { ...options, cache: 'no-store' }), version, electron: process.versions.electron });
-    updateNote = !update ? 'You have the latest version.' : update.files ? 'The app closes and opens again, and the addon is updated too. Your key and characters stay.' : 'This one needs the full download. Your key and characters stay.';
+    updateNote = update ? '' : 'You have the latest version.';
+    if (update && (byHand || (!panel && tracker.current.kind !== 'LISTED' && update.version !== before))) setPanel('update'); // once by itself, and not over something you are reading or next to applicants
   } catch (e) { if (byHand) updateNote = `${e.message}. Try again later.`; }
   push();
 }
@@ -534,7 +572,6 @@ function toggleMine() {
 // ---- requests from the window
 
 const current = (key) => people().find((p) => p.key === key);
-const dropAlt = () => { for (const [key, entry] of results) if (!key.startsWith('me ')) for (const part of Object.keys(entry)) if (part.startsWith('alt ')) delete entry[part]; };
 const CLIENT_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const handlers = {
   state: view,
@@ -542,7 +579,7 @@ const handlers = {
   // A tab opens its part of the window. The open tab, or null, goes back to only the list.
   openPanel(name) {
     if (name === 'player' && !current(selected)) return;
-    if (name === null || ['player', 'me', 'settings'].includes(name)) setPanel(name === panel ? null : name);
+    if (name === null || ['player', 'me', 'settings', 'update', 'versions'].includes(name)) setPanel(name === panel ? null : name);
   },
   setView(key, healing) {
     if (!current(key)) return;
@@ -591,15 +628,7 @@ const handlers = {
   },
   // Name-Realm the way /w wants it.
   copyName(key) { const player = current(key); if (player) clipboard.writeText(`${player.name}-${player.realm.replace(/ /g, '')}`); },
-  // In My parses only your character, otherwise the applicants.
-  refresh() {
-    if (panel === 'me') return void lookUpMe(true);
-    lookup.refresh();
-    if (tracker.current.kind === 'TEST') return;
-    dropAlt();
-    lookUpAll(true);
-    if (selected) loadAlt(selected);
-  },
+  refreshMe() { lookUpMe(true); },
   // Asked for by name, so also logs of a minute ago are renewed.
   async refreshPlayer(key) {
     const player = current(key), entry = results.get(key);
@@ -616,7 +645,15 @@ const handlers = {
     else if (part in DEFAULTS && [0, 1, 2, 4].includes(value)) save(kind === 'raidWeights' ? { raidWeights: { ...raidWeights(), [part]: value } } : { weights: { ...weights(), [part]: value } });
     push();
   },
-  setTeamsFrom(level) { teamsFrom = Math.max(2, Math.min(40, Math.round(Number(level)) || 2)); push(); },
+  setTextSize(size) {
+    if (size !== 'auto' && !sizes().includes(size)) return;
+    if (size !== 'auto') { const now = win.getBounds(); win.setBounds(fit({ ...now, ...textSize.windowFor(now, size) })); }
+    const { width, height } = win.getBounds();
+    save({ textSize: size, textBase: { width, height }, overlayBounds: win.getNormalBounds() });
+    applyZoom();
+    push();
+  },
+  setKeyRange(from, to) { [from, to] = [from, to].map((n) => Math.round(Number(n)) || null); keyRange = from && to && from > to ? { from: to, to: from } : { from, to }; push(); },
   paste(text) {
     const players = parsePaste(String(text));
     notice = players.length ? null : 'No names found. Paste one Name-Realm per line.';
@@ -679,7 +716,8 @@ const handlers = {
     if (!update.files) return void shell.openExternal(updates.RELEASES);
     try { updates.install(path.join(__dirname, '..'), update.files); }
     catch (e) { updateNote = `Could not replace the files: ${e.message}`; return push(); }
-    if (fs.existsSync(addonDir())) { handlers.installAddon(); save({ addonNews: setup }); } // the new addon goes along, said after the restart
+    if (fs.existsSync(addonDir())) handlers.installAddon();
+    save({ addonNews: setup, version }); // said after the restart
     app.relaunch();
     app.quit();
   },
@@ -702,13 +740,13 @@ app.on('will-quit', () => { globalShortcut.unregisterAll(); if (ownTimer) saveOw
 app.whenReady().then(() => {
   createWindow();
   if (process.platform === 'win32') createTray();
-  if (!settings.wclSecret) setPanel('settings'); // the one thing to set up
+  if (!settings.wclSecret && !panel) setPanel('settings'); // the one thing to set up
   win.once('ready-to-show', () => show(true));
   if (!globalShortcut.register(HOTKEY, toggle)) notice = 'The show and hide shortcut is taken by another app.';
   globalShortcut.register(MY_HOTKEY, toggleMine); // the tab also works when the shortcut is taken
   watch();
   save({ lastActive: Date.now() });
-  if (app.isPackaged) { checkUpdate(); setInterval(() => checkUpdate(), UPDATE_HOURS * 60 * MINUTE); }
+  if (app.isPackaged) { checkUpdate(); setInterval(() => checkUpdate(), UPDATE_MINUTES * MINUTE); }
   setInterval(() => tick(), 300);
   setInterval(push, 1000); // the status text counts seconds
   setInterval(() => save({ lastActive: Date.now() }), MINUTE);
