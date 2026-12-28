@@ -86,7 +86,7 @@ function forgetOtherRole(key, role) {
 
 let selected = null, jump = null, notice = null;
 const NO_FILTER = { roles: [], classes: [] };
-let filter = NO_FILTER, keyLevel = null; // keyLevel: set by hand, for when it is not your own key
+let filter = NO_FILTER, keyLevel = null; // keyLevel: set by hand, only for when WoW does not tell it
 let win, tick, hiddenByUser = false, wanted = false; // wanted: opened by hand, so it stays when the listing closes
 const justUpdated = settings.addonNews !== undefined; // the app was started by its own update
 let panel = justUpdated ? 'update' : null; // what is open to the right of the list: 'player', 'me', 'settings', 'update' or nothing
@@ -234,7 +234,7 @@ function view() {
       history: shown, record, together: togetherWith(p.key),
     };
   };
-  const target = here ? keyLevel ?? tracker.current.keyLevel ?? null : null;
+  const detected = tracker.current.keyLevel, target = here ? detected ?? keyLevel ?? null : null; // a listing cannot change its level, so what WoW says goes first
   const list = players.map(show), passed = new Set(list.filter((p) => matches(p, filter)).map((p) => p.group));
   const open = raid ? null : openRoles(team.length ? team : [tracker.current.me ?? {}]);
   const ranked = (all) => { const ranks = rank(all, { here, target, raid, weights: raid ? raidWeights() : weights() }); return all.map((p) => ({ ...p, rank: ranks.get(p.key) })); };
@@ -243,7 +243,7 @@ function view() {
   return {
     me: my ? viewMine(my, (p) => ({ ...ranked([show(p)])[0] })) : null,
     characters: (settings.characters ?? []).map((c) => ({ key: c.key, name: c.name, realm: c.realm, class: c.class, current: c.key === settings.me })),
-    target, filter, status: status(addon), panel, open, region: tracker.current.region ?? settings.region ?? 'us', dungeon: here, dungeons, raid, selected, jump, notice,
+    target, keyKnown: Boolean(detected), filter, status: status(addon), panel, open, region: tracker.current.region ?? settings.region ?? 'us', dungeon: here, dungeons, raid, selected, jump, notice,
     hotkey: process.platform === 'darwin' ? '⌘⇧L' : 'Ctrl+Shift+L',
     update: update && { version: update.version, download: !update.files }, updateNote, addon, justUpdated, version,
     settings: { built: BUILT, wowDir: wowDir(), hasKey: Boolean(settings.wclSecret), raids: RAIDS, wclId: settings.wclId ?? '', weights: weights(), raidWeights: raidWeights(), used: lookup.used(), logsBack: lookup.logsBack() },

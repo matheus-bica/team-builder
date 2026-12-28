@@ -33,7 +33,7 @@ The app looks for new versions when it opens, when you list a key and every 15 m
 - **Order:** roles your group still needs come first, then the best parse on a key close to yours. You can change what counts in Settings.
 - **Each row:** score, best key in your dungeon with the time left, parse, and dps or hps. `+`, `++` and `+++` show how many levels the key went up.
 - **Marks:** friends, guild members, people who applied together, and players the game marks as leavers.
-- **Filters:** show only some roles, classes or specs. `− Key +17 +` sets the key level applicants are compared with.
+- **Filters:** show only some roles, classes or specs. Applicants are compared with the level of your key, which the app reads from the game. For someone else's key WoW does not always tell the level, and then you can set it with `−` and `+`.
 - **Slim:** shorter rows, to see more people at once.
 - **Click an applicant** for all dungeons, their latest runs and links to their logs.
 

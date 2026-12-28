@@ -207,6 +207,7 @@ button:disabled, button:disabled:hover { color: var(--quiet); background: none; 
 .filters #yourkey button { width: 26px; padding: 3px 0; font-weight: 600; background: none; box-shadow: none; }
 .filters #yourkey button:hover, .group button:not([aria-pressed=true]):hover { background: #4b4338; }
 #target { padding: 0 8px; font-weight: 600; }
+#yourkey.known { background: none; box-shadow: none; } /* only text, there is nothing to press */
 .filters #lower { border-right: 1px solid var(--edge); border-radius: 6px 0 0 6px; }
 .filters #higher { border-left: 1px solid var(--edge); border-radius: 0 6px 6px 0; }
 .group small { font-size: 12px; opacity: .75; }

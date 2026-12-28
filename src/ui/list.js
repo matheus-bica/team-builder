@@ -24,7 +24,7 @@ const step = (by) => api.setKey(lastState.target ? lastState.target + by : Math.
 $('#lower').onclick = () => step(-1);
 $('#higher').onclick = () => step(1);
 
-function showFilters({ filter, target, dungeon, players }) {
+function showFilters({ filter, target, keyKnown, dungeon, players }) {
   for (const b of document.querySelectorAll('[data-role]')) b.lastChild.textContent = players.filter((p) => p.role === b.dataset.role).length;
   // Only what applied can be chosen, and what is already chosen.
   const there = new Set([...players.flatMap((p) => [p.class, `${p.class} ${specOf(p)}`]), ...filter.classes.flatMap((c) => [c, c.split(' ')[0]])]);
@@ -38,5 +38,8 @@ function showFilters({ filter, target, dungeon, players }) {
   classes.title = names.join(', ') || 'Show only some classes or specs, from those who applied';
   classes.setAttribute('aria-pressed', names.length > 0);
   $('#yourkey').hidden = !dungeon;
-  $('#target').textContent = target ? `Key +${target}` : 'Set key';
+  $('#yourkey').classList.toggle('known', keyKnown);
+  $('#lower').hidden = $('#higher').hidden = keyKnown;
+  $('#target').textContent = keyKnown ? `Your key +${target}` : target ? `Key +${target}` : 'Set key';
+  $('#yourkey').title = keyKnown ? 'Applicants are compared with this level' : 'WoW did not tell the level, for example because it is someone else’s key. Set it here to compare applicants with it';
 }
