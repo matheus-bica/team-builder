@@ -1,5 +1,5 @@
 [
-  {"version": "1.6.1", "date": "2026-12-28", "changes": ["A red box in the pictures shows what changed.", "One click opens a picture large, also when you click twice. It no longer turns blue."]},
+  {"version": "1.6.1", "date": "2026-12-28", "changes": ["A red box in the pictures shows what changed.", "One click opens a picture large, also when you click twice."]},
   {"version": "1.6.0", "date": "2026-12-28", "changes": ["After an update the app shows what changed, with a picture of before and after.", "The new Versions page has the changes of every version. What is new since your last update is marked. You find it in Settings."]},
   {"version": "1.5.4", "date": "2026-12-28", "changes": ["The title now shows your listed key: the dungeon with its icon, the level and the number of applicants.", "If WoW does not give the level, for example with a friend's key, you can set it with − and + next to the title."]},
   {"version": "1.5.3", "date": "2026-12-28", "changes": ["The level of your own key is now shown as text. There is nothing to set.", "If WoW does not give the level, you can set it with − and +."]},
