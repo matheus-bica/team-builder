@@ -165,18 +165,15 @@ function row(player, state) {
     parse = el('span', { title: `Best ${player.role === 'HEALER' ? 'healing' : 'damage'} parse here on the key closest to yours.${log ? ` Counts as ${Math.round(player.rank.parse)} in the order, because of the key level.` : ''}` },
       el('span', { class: 'num', style: easy ? 'color:var(--quiet)' : `color:${parseColor(value)}` }, String(value)), el('small', {}, ((kind) => (!hit ? `avg. ${kind}` : !hit.level ? `${kind} parse` : easy ? `${state.target - hit.level} below key` : `${kind} at +${hit.level}`))(player.role === 'HEALER' ? 'heal' : 'dmg')));
   }
-  // Next to an open panel: "1.7M dps (69) at +18", or why there is no parse.
-  const brief = !state.panel ? null : el('span', { class: 'brief' }, ...(log?.amount == null ? [parse] : [withParse(log, player.role === 'HEALER' ? ' hps' : ' dps'), ` at +${log.level}`]));
   return el('button', { class: `row ${player.gone ? 'gone' : ''} ${player.join ?? ''}`, 'data-key': player.key, 'aria-current': state.panel === 'player' && state.selected === player.key, style: classStyle(player) + groupStyle(player), onclick: (e) => api.select(player.key, e.target.closest('[data-dungeon]')?.dataset.dungeon) },
     portrait(player),
     el('span', { class: 'who', title: `${player.name}-${player.realm}\nRank: score ${rounded(player.rank.score)}, ${state.raid ? 'boss kills' : 'key level'} ${rounded(player.rank.level)}, parse ${rounded(player.rank.parse)}, main ${rounded(player.rank.main)}, last season ${rounded(player.rank.previous)} of 100` },
       el('b', {}, player.name), player.leaver ? el('em', { class: 'leaver', 'data-warning': LEAVER }, 'leaver') : null, player.relation ? el('em', { class: 'relation' }, player.relation === 'guild' ? 'your guild' : 'friend') : null, player.join === 'first' ? el('em', { class: 'together-tag', title: 'They applied together, so you accept or decline all of them.' }, `group of ${player.inGroup}`) : null, reason ? el('em', { class: 'reason' }, reason) : null,
-      el('small', {}, race ? el('span', { class: RACIALS[race] ? 'racial' : '', title: RACIALS[race] }, race) : null, `${race ? ', ' : ''}${facts.filter(Boolean).join(', ')}`), brief),
+      el('small', {}, race ? el('span', { class: RACIALS[race] ? 'racial' : '', title: RACIALS[race] }, race) : null, `${race ? ', ' : ''}${facts.filter(Boolean).join(', ')}`)),
     el('span', { class: 'score', title: otherScores(player).map(([value, text]) => `${value} ${text}`).join('\n') }, el('span', { class: 'num', style: scoreStyle(player) }, score ? String(Math.round(score)) : '–'),
       ...(player.main > score ? [el('small', { class: 'racial' }, `main ${Math.round(player.main)}`)] : rio?.data?.previous ? [el('small', {}, `last ${Math.round(rio.data.previous)}`)] : [])),
-    ...(state.panel ? [] : [ // next to an open panel there is no room for these
-      el('span', { class: 'here' }, here), state.raid ? bossStrip(player, state) : strip(player, state), el('span', { class: 'parse' }, parse), state.raid || player.gone ? null : runLine(player)]),
-    withYou(player) && !state.panel ? el('span', { class: 'with' }, withYou(player)) : null);
+    el('span', { class: 'here' }, here), state.raid ? bossStrip(player, state) : strip(player, state), el('span', { class: 'parse' }, parse), state.raid || player.gone ? null : runLine(player),
+    withYou(player) ? el('span', { class: 'with' }, withYou(player)) : null);
 }
 
 function showStatus(state) {
