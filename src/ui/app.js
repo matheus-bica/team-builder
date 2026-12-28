@@ -13,7 +13,7 @@ const STEPS = [['Off', 0], ['Low', 1], ['Medium', 2], ['High', 4]];
 for (const [kind, parts] of Object.entries(PARTS)) $(`#${kind}`).append(...Object.entries(parts).map(([part, [name, note]]) => el('div', { role: 'group', 'aria-label': name },
   el('span', {}, name, el('small', { class: 'quiet' }, note)),
   el('span', { class: 'steps' }, ...STEPS.map(([text, value]) => el('button', { 'data-kind': kind, 'data-part': part, 'data-value': value, onclick: () => api.setWeight(kind, part, value) }, text))))));
-$('#textsize').append(...[['With the window', 'auto'], ...[1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4].map((size) => [`${size * 100}%`, size])].map(([text, size]) => el('button', { 'data-size': size, onclick: () => api.setTextSize(size) }, text)));
+$('#textsize').append(...[['Automatic', 'auto'], ...[1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4].map((size) => [`${size * 100}%`, size])].map(([text, size]) => el('button', { 'data-size': size, onclick: () => api.setTextSize(size) }, text)));
 $('#resetweights').onclick = () => api.setWeight();
 $('#install').onclick = async () => { $('#installed').textContent = await api.installAddon(); };
 $('#findupdate').onclick = () => (lastState.update ? api.openPanel('update') : api.update());
@@ -30,7 +30,7 @@ function showSettings(state) {
     b.setAttribute('aria-pressed', b.dataset.size === String(chosen));
     b.hidden = b.dataset.size !== 'auto' && !sizes.includes(Number(b.dataset.size)); // the others do not fit on this screen
   }
-  $('#sizenote').textContent = `Now ${Math.round(now * 100)}%.${now < chosen - 0.01 ? ' The window is too small for the size you chose.' : ''} ${api.mac ? '⌘' : 'Ctrl'} and + or − changes it from anywhere, ${api.mac ? '⌘' : 'Ctrl'} and 0 follows the window again.`;
+  $('#sizenote').textContent = `Now ${Math.round(now * 100)}%${chosen !== 'auto' && Math.abs(now - chosen) > 0.01 ? `, because the window is ${now > chosen ? 'larger' : 'smaller'} than when you chose ${chosen * 100}%` : ''}. ${api.mac ? '⌘' : 'Ctrl'} and + or − changes it from anywhere, ${api.mac ? '⌘' : 'Ctrl'} and 0 makes it automatic again.`;
   $('#testkey').hidden = !state.settings.hasKey;
   $('#raidorder').hidden = !state.settings.raids;
   $('#keystate').textContent = state.settings.hasKey ? `A key is saved on this computer. ${Math.round(100 * state.settings.used)}% of this hour’s allowance used.` : 'No key yet. Without one you see scores and runs, but no parses or logs.';

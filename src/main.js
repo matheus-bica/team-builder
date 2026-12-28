@@ -460,11 +460,11 @@ function fit(bounds) {
   return { x: within(bounds.x, area.x, area.width - width), y: within(bounds.y, area.y, area.height - height), width, height };
 }
 
-// The text size is chosen in Settings, or 'auto'.
+// The text size chosen in Settings, or 'auto'. It belongs to the window in which it was chosen: textBase.
 const chosenSize = () => settings.textSize ?? 'auto';
 const sizes = () => textSize.sizesFor(screen.getDisplayMatching(win.getBounds()).workArea);
 function applyZoom() {
-  const zoom = textSize.zoomFor(win.getBounds(), chosenSize());
+  const zoom = textSize.zoomFor(win.getBounds(), chosenSize(), settings.textBase);
   if (Math.abs(win.webContents.getZoomFactor() - zoom) > 0.001) { win.webContents.setZoomFactor(zoom); push(); }
 }
 
@@ -476,6 +476,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
     ...(process.platform === 'darwin' ? { type: 'panel' } : {}), // a panel takes clicks without pulling WoW out of focus
   });
+  if (typeof settings.textSize === 'number' && !settings.textBase) save({ textBase: { width: win.getBounds().width, height: win.getBounds().height } }); // chosen in 1.7.0
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   const remember = () => save({ overlayBounds: win.getNormalBounds(), wideSize: undefined });
   win.on('moved', remember);
@@ -632,8 +633,9 @@ const handlers = {
   },
   setTextSize(size) {
     if (size !== 'auto' && !sizes().includes(size)) return;
-    save({ textSize: size });
-    if (size !== 'auto') { const now = win.getBounds(); win.setBounds(fit({ ...now, ...textSize.windowFor(now, size) })); save({ overlayBounds: win.getNormalBounds() }); }
+    if (size !== 'auto') { const now = win.getBounds(); win.setBounds(fit({ ...now, ...textSize.windowFor(now, size) })); }
+    const { width, height } = win.getBounds();
+    save({ textSize: size, textBase: { width, height }, overlayBounds: win.getNormalBounds() });
     applyZoom();
     push();
   },

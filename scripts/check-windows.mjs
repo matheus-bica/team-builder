@@ -71,6 +71,20 @@ await wait(1500);
 assert.equal(look(), 'button, open');
 ok('opening it again brings the window back');
 
+// A real mouse, because Windows itself decides whether a click drags the window. The picture is put over the title bar, where Close once did nothing.
+await js('api.openPanel("versions")');
+await wait(1500);
+await js('document.querySelector(".versions summary").parentNode.open = true; document.querySelector(".versions figure button").click(); document.querySelector("#large").style.marginTop = "0"');
+await wait(3000);
+const spot = JSON.parse(await js('(() => { const r = document.querySelector("#large button").getBoundingClientRect(), bar = document.querySelector(".bar").getBoundingClientRect(); return JSON.stringify({ x: Math.round(screenX + (r.x + r.width / 2) * devicePixelRatio), y: Math.round(screenY + (r.y + r.height / 2) * devicePixelRatio), open: document.querySelector("#large").open, over: r.y + r.height / 2 < bar.bottom }); })()'));
+assert.ok(spot.open && spot.over, JSON.stringify(spot));
+execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, System.UIntPtr e);' -Name M -Namespace T
+[T.M]::SetCursorPos(${spot.x}, ${spot.y}); Start-Sleep -Milliseconds 300; [T.M]::mouse_event(2,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [T.M]::mouse_event(4,0,0,0,[UIntPtr]::Zero)`]);
+await wait(700);
+assert.equal(await js('document.querySelector("#large").open'), false, `Close did not react to the mouse at ${JSON.stringify(spot)}`);
+ok('Close on a large picture works with the mouse, also over the title bar');
+await js('api.openPanel(null)');
+
 // An older version finds the published one, replaces itself and the addon, and still has the key.
 stop();
 await wait(1000);
