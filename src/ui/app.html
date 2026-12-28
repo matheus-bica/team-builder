@@ -9,7 +9,7 @@
   <header class="bar">
     <span class="status" role="status"></span>
     <span id="trouble" class="quiet"></span>
-    <button class="action" id="update" hidden></button>
+    <button class="action" id="update" data-panel="update" hidden></button>
     <nav class="tabs" aria-label="Open next to the list">
       <button data-panel="player" hidden></button>
       <button data-panel="me">My parses</button>
@@ -50,6 +50,7 @@
         </form>
         <div class="numbers"></div>
       </div>
+      <div class="settings updates" data-part-of="update" hidden></div>
       <div class="settings" data-part-of="settings" hidden>
         <h2>Ranking</h2>
         <p>What decides the order of applicants. Roles your group still needs always come first.</p>

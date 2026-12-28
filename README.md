@@ -19,7 +19,7 @@ Rather not install anything? [Team-Builder-Windows.zip](https://github.com/mathe
 
 ## Updates
 
-The app finds new versions by itself and shows an **Update** button. The new addon comes along, so restart WoW afterwards. Your key and characters stay.
+The app finds new versions by itself and opens an **Update** screen, with the version you have and the new one, for the app and the addon. One button updates both, because they only work well as a pair. Restart WoW afterwards. Your key and characters stay.
 
 ## How it works
 

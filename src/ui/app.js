@@ -15,7 +15,7 @@ for (const [kind, parts] of Object.entries(PARTS)) $(`#${kind}`).append(...Objec
   el('span', { class: 'steps' }, ...STEPS.map(([text, value]) => el('button', { 'data-kind': kind, 'data-part': part, 'data-value': value, onclick: () => api.setWeight(kind, part, value) }, text))))));
 $('#resetweights').onclick = () => api.setWeight();
 $('#install').onclick = async () => { $('#installed').textContent = await api.installAddon(); };
-$('#update').onclick = $('#findupdate').onclick = () => api.update();
+$('#findupdate').onclick = () => (lastState.update ? api.openPanel('update') : api.update());
 $('#quit').onclick = () => api.quit();
 $('#pick').onclick = async () => { $('#installed').textContent = await api.pickFolder(); };
 $('#paste').onclick = () => api.paste($('#names').value);
@@ -30,10 +30,32 @@ function showSettings(state) {
   if (!$('#wclid').value) $('#wclid').value = state.settings.wclId;
   $('#notice').textContent = state.notice ?? '';
   $('#version').textContent = `Version ${state.version}, made on ${new Date(state.settings.built).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.`;
-  $('#findupdate').textContent = state.update ? `Update to ${state.update.version}` : 'Check for updates';
+  $('#findupdate').textContent = state.update ? `See update ${state.update.version}` : 'Check for updates';
   $('#updatenote').textContent = state.updateNote;
   $('#folder').textContent = state.settings.wowDir;
   $('#hotkey').textContent = `${state.hotkey} shows or hides this window while you play. ${state.hotkey.replace(/.$/, 'Y')} opens your own parses.`;
+}
+
+// ---- the update screen: the app and the addon, each with its own state
+
+const oldAddon = ({ addon }) => addon.folder && addon.installed && !addon.same;
+const versions = (from, to) => el('b', { class: 'num' }, to && to !== from ? `${from ?? 'old'} → ${to}` : from ?? 'old');
+function showUpdate(state) {
+  const { update, addon, version } = state, old = oldAddon(state);
+  const [title, text] = update ? ['Update available', update.download ? 'This one needs the full download. Your key and characters stay.' : 'The app closes and opens again. Your key and characters stay.']
+    : old ? ['The addon is out of date', 'The addon in your game folder is not the one that belongs to this app.']
+    : state.justUpdated ? ['Update finished', addon.installed ? 'Restart WoW if it is running, so it loads the new addon.' : 'Your key and characters are still here.'] : ['Everything is up to date', ''];
+  const part = (name, ...rest) => el('section', { class: 'part' }, el('h3', {}, name), ...rest);
+  $('.updates').replaceChildren(
+    el('h2', {}, title), el('p', { class: 'quiet' }, text),
+    part('App', versions(version, update?.version), el('p', { class: 'quiet' }, update ? 'A new version is ready.' : 'Up to date.')),
+    part('Addon', !addon.folder || !addon.installed ? el('b', {}, 'Not installed') : versions(addon.version, old ? addon.next : null),
+      el('p', { class: 'quiet', title: addon.dir }, !addon.folder ? 'The app cannot find your World of Warcraft folder.' : !addon.installed ? `It is not in your WoW folder.${update ? ' You can install it after the update.' : ''}` : old ? `Found in your WoW folder. ${update?.download ? 'The new app offers the new addon when you open it.' : update ? 'It is updated together with the app, because they only work well as a pair. Restart WoW afterwards.' : 'A new version is ready.'}` : 'Found in your WoW folder. Up to date.'),
+      ...(!addon.folder ? [el('button', { onclick: () => api.pickFolder() }, 'Choose folder')]
+        : !update && (!addon.installed || old) ? [el('button', { class: 'action', id: 'addonnow', onclick: () => api.installAddon() }, addon.installed ? 'Update addon' : 'Install addon')] : []),
+      addon.note && !update && !(state.justUpdated && addon.same) ? el('p', { class: 'note', role: 'status' }, addon.note) : null),
+    ...(update ? [el('p', { class: 'choice' }, el('button', { class: 'action', id: 'updatenow', onclick: () => api.update() }, update.download ? 'Open the download page' : old ? 'Update app and addon' : 'Update app'), el('button', { onclick: () => api.openPanel(null) }, 'Later'))] : []),
+    el('p', { class: 'bad', role: 'alert' }, update ? state.updateNote : ''));
 }
 
 let started = false;
@@ -49,7 +71,7 @@ function showPlayer(state) {
   }
 }
 
-const PANELS = { player: showPlayer, me: showMine, settings: showSettings };
+const PANELS = { update: showUpdate, player: showPlayer, me: showMine, settings: showSettings };
 start((state) => keepFocus(() => {
   const { panel } = state, player = findPlayer(state, state.selected);
   document.body.classList.toggle('wide', Boolean(panel));
@@ -58,9 +80,9 @@ start((state) => keepFocus(() => {
   for (const part of document.querySelectorAll('[data-part-of]')) part.hidden = part.dataset.partOf !== panel;
   $('[data-panel=player]').hidden = !player;
   $('[data-panel=player]').textContent = player?.name ?? '';
-  $('#update').hidden = !state.update;
-  if (state.update) $('#update').textContent = `Update to ${state.update.version}`;
-  $('#update').title = state.updateNote;
+  const news = [state.update && 'app', oldAddon(state) && 'addon'].filter(Boolean).join(' and ');
+  $('#update').hidden = !news;
+  $('#update').textContent = `⚠ New ${news} version`;
   $('#hide').title = `Show or hide with ${state.hotkey}`;
   showStatus(state);
   showFilters(state);

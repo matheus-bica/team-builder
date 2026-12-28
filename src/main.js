@@ -88,7 +88,8 @@ let selected = null, jump = null, notice = null;
 const NO_FILTER = { roles: [], classes: [] };
 let filter = NO_FILTER, keyLevel = null; // keyLevel: set by hand, for when it is not your own key
 let win, tick, hiddenByUser = false, wanted = false; // wanted: opened by hand, so it stays when the listing closes
-let panel = null; // what is open to the right of the list: 'player', 'me', 'settings' or nothing
+const justUpdated = settings.addonNews !== undefined; // the app was started by its own update
+let panel = justUpdated ? 'update' : null; // what is open to the right of the list: 'player', 'me', 'settings', 'update' or nothing
 
 // ---- what the window shows
 
@@ -96,13 +97,18 @@ let unread = []; // times something from WoW could not be read
 let setup = settings.addonNews ?? ''; // what the last setup step answered
 save({ addonNews: undefined });
 const ADDON = path.join(__dirname, '..', 'addon', 'TeamBuilder'), addonDir = () => path.join(wowDir(), 'Interface', 'AddOns', 'TeamBuilder');
-const sameFile = (name) => { try { return fs.readFileSync(path.join(ADDON, name)).equals(fs.readFileSync(path.join(addonDir(), name))); } catch { return false; } };
+// The app and the addon share one message format, so they are always updated together.
+function addonState() {
+  const inUpdate = Object.entries(update?.files ?? {}).filter(([name]) => name.startsWith('addon/TeamBuilder/')).map(([name, contents]) => [path.basename(name), Buffer.from(contents, 'base64')]);
+  const files = Object.fromEntries(inUpdate.length ? inUpdate : fs.readdirSync(ADDON).map((name) => [name, fs.readFileSync(path.join(ADDON, name))]));
+  return { ...updates.compareAddon(addonDir(), files), folder: fs.existsSync(wowDir()), dir: addonDir(), note: setup };
+}
 // step: the button that solves it, as [call, text].
-function status() {
+function status(addon) {
   if (!fs.existsSync(wowDir())) return { level: 'warn', text: 'Where is WoW installed?', hint: setup || 'Choose your World of Warcraft folder, so the addon can go in there.', step: ['pickFolder', 'Choose folder'] };
   if (!tracker.current.kind) {
-    if (!fs.existsSync(addonDir())) return { level: 'warn', text: 'Add the addon to WoW', hint: setup || 'It sends your applicants to this app. One click puts it in your game folder.', step: ['installAddon', 'Install addon'] };
-    if (!fs.readdirSync(ADDON).every(sameFile)) return { level: 'warn', text: 'Update the addon', hint: setup || 'The addon in your game folder is not the one that belongs to this app.', step: ['installAddon', 'Update addon'] };
+    if (!addon.installed) return { level: 'warn', text: 'Add the addon to WoW', hint: setup || 'It sends your applicants to this app. One click puts it in your game folder.', step: ['installAddon', 'Install addon'] };
+    if (!addon.same && !update) return { level: 'warn', text: 'Update the addon', hint: setup || 'The addon in your game folder is not the one that belongs to this app.', step: ['installAddon', 'Update addon'] };
     if (setup) return { level: 'idle', text: 'Addon installed', hint: 'Restart WoW if it is running, then list your key in the Group Finder.' };
   }
   // Your own screenshots land here too, but not three in a minute without anything from the addon.
@@ -233,12 +239,13 @@ function view() {
   const open = raid ? null : openRoles(team.length ? team : [tracker.current.me ?? {}]);
   const ranked = (all) => { const ranks = rank(all, { here, target, raid, weights: raid ? raidWeights() : weights() }); return all.map((p) => ({ ...p, rank: ranks.get(p.key) })); };
   const my = panel === 'me' || selected?.startsWith('me ') ? myCharacter() : null; // costs nothing while it is closed
+  const addon = addonState();
   return {
     me: my ? viewMine(my, (p) => ({ ...ranked([show(p)])[0] })) : null,
     characters: (settings.characters ?? []).map((c) => ({ key: c.key, name: c.name, realm: c.realm, class: c.class, current: c.key === settings.me })),
-    target, filter, status: status(), panel, open, region: tracker.current.region ?? settings.region ?? 'us', dungeon: here, dungeons, raid, selected, jump, notice,
+    target, filter, status: status(addon), panel, open, region: tracker.current.region ?? settings.region ?? 'us', dungeon: here, dungeons, raid, selected, jump, notice,
     hotkey: process.platform === 'darwin' ? '⌘⇧L' : 'Ctrl+Shift+L',
-    update: update && { version: update.version }, updateNote, version,
+    update: update && { version: update.version, download: !update.files }, updateNote, addon, justUpdated, version,
     settings: { built: BUILT, wowDir: wowDir(), hasKey: Boolean(settings.wclSecret), raids: RAIDS, wclId: settings.wclId ?? '', weights: weights(), raidWeights: raidWeights(), used: lookup.used(), logsBack: lookup.logsBack() },
     // People who applied together are accepted together, so one match keeps the whole group.
     players: ranked(list.map((p) => ({ ...p, passes: passed.has(p.group) }))),
@@ -486,10 +493,12 @@ function hide() {
 const UPDATE_HOURS = 6;
 let update = null, updateNote = ''; // update: { version, files }, files is null when the whole app must be downloaded
 async function checkUpdate(byHand = false) {
+  const before = update?.version;
   if (byHand) { updateNote = 'Checking…'; push(); }
   try {
     update = await updates.find({ fetch: (url, options) => net.fetch(url, { ...options, cache: 'no-store' }), version, electron: process.versions.electron });
-    updateNote = !update ? 'You have the latest version.' : update.files ? 'The app closes and opens again, and the addon is updated too. Your key and characters stay.' : 'This one needs the full download. Your key and characters stay.';
+    updateNote = update ? '' : 'You have the latest version.';
+    if (update && (byHand || (!panel && update.version !== before))) setPanel('update'); // once by itself, and not over something you are reading
   } catch (e) { if (byHand) updateNote = `${e.message}. Try again later.`; }
   push();
 }
@@ -534,7 +543,7 @@ const handlers = {
   // A tab opens its part of the window. The open tab, or null, goes back to only the list.
   openPanel(name) {
     if (name === 'player' && !current(selected)) return;
-    if (name === null || ['player', 'me', 'settings'].includes(name)) setPanel(name === panel ? null : name);
+    if (name === null || ['player', 'me', 'settings', 'update'].includes(name)) setPanel(name === panel ? null : name);
   },
   setView(key, healing) {
     if (!current(key)) return;
@@ -664,7 +673,8 @@ const handlers = {
     if (!update.files) return void shell.openExternal(updates.RELEASES);
     try { updates.install(path.join(__dirname, '..'), update.files); }
     catch (e) { updateNote = `Could not replace the files: ${e.message}`; return push(); }
-    if (fs.existsSync(addonDir())) { handlers.installAddon(); save({ addonNews: setup }); } // the new addon goes along, said after the restart
+    if (fs.existsSync(addonDir())) handlers.installAddon();
+    save({ addonNews: setup }); // said after the restart
     app.relaunch();
     app.quit();
   },

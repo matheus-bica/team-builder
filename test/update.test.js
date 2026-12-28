@@ -4,7 +4,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { find, install, pack, newer } = require('../src/update');
+const { compareAddon, find, install, pack, newer } = require('../src/update');
 
 const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
 const key = publicKey.export({ format: 'der', type: 'spki' }).toString('base64'), b64 = (s) => Buffer.from(s).toString('base64');
@@ -36,4 +36,14 @@ test('update: replaces the whole app folder, and keeps the old one when a file c
   install(dir, { 'src/main.js': b64('new'), 'package.json': b64('{}') });
   assert.deepEqual([fs.readdirSync(root), fs.readdirSync(path.join(dir, 'src')), fs.readFileSync(path.join(dir, 'src', 'main.js'), 'utf8')], [['app'], ['main.js'], 'new']);
   fs.rmSync(root, { recursive: true });
+});
+
+test('update: knows whether the addon is in the game folder, which version, and if it is the right one', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tb-')), files = { 'TeamBuilder.toc': Buffer.from('## Title: x\r\n## Version: 1.6\r\n'), 'TeamBuilder.lua': Buffer.from('new') };
+  assert.deepEqual(compareAddon(path.join(dir, 'none'), files), { installed: false, version: null, next: '1.6', same: false });
+  fs.writeFileSync(path.join(dir, 'TeamBuilder.toc'), '## Version: 1.5\n');
+  assert.deepEqual(compareAddon(dir, files), { installed: true, version: '1.5', next: '1.6', same: false });
+  for (const [name, contents] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), contents);
+  assert.deepEqual(compareAddon(dir, files), { installed: true, version: '1.6', next: '1.6', same: true });
+  fs.rmSync(dir, { recursive: true });
 });

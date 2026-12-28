@@ -79,12 +79,13 @@ fs.writeFileSync(about, fs.readFileSync(about, 'utf8').replace(/"version": "[^"]
 const toc = path.join(wow, 'Interface', 'AddOns', 'TeamBuilder', 'TeamBuilder.toc');
 fs.writeFileSync(toc, 'old');
 start();
-const found = await until('update', 'document.querySelector("#update")?.textContent', (v) => /^Update to/.test(v));
-await js('document.querySelector("#update").click()').catch(() => {});
-const after = await until('updated', 'api.state().then((s) => s.version)', (v) => v === found.slice(10)); // the text is only there while Settings is open
+const found = await until('update', 'api.state().then((s) => s.update?.version)', Boolean);
+await until('the update screen opens by itself', 'document.querySelector("#updatenow")?.textContent', (v) => v === 'Update app and addon');
+await js('document.querySelector("#updatenow").click()').catch(() => {});
+const after = await until('updated', 'api.state().then((s) => s.version)', (v) => v === found);
 assert.equal(fs.readFileSync(toc, 'utf8'), fs.readFileSync(path.join(app, 'addon', 'TeamBuilder', 'TeamBuilder.toc'), 'utf8'));
 assert.equal(await js('api.state().then((s) => s.settings.hasKey)'), true);
-ok(`${found} works: now ${after}, with its addon, and the key is still there`);
+ok(`Update to ${found} works: now ${after}, with its addon, and the key is still there`);
 
 stop();
 execFileSync(path.join(dir, 'Uninstall.exe'), ['/S']);
