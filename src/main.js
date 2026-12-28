@@ -490,7 +490,7 @@ function hide() {
 }
 // ---- updates
 
-const UPDATE_HOURS = 6;
+const UPDATE_MINUTES = 15; // also soon enough after a failed check or a computer that slept
 let update = null, updateNote = ''; // update: { version, files }, files is null when the whole app must be downloaded
 async function checkUpdate(byHand = false) {
   const before = update?.version;
@@ -703,7 +703,7 @@ app.whenReady().then(() => {
   globalShortcut.register(MY_HOTKEY, toggleMine); // the tab also works when the shortcut is taken
   watch();
   save({ lastActive: Date.now() });
-  if (app.isPackaged) { checkUpdate(); setInterval(() => checkUpdate(), UPDATE_HOURS * 60 * MINUTE); }
+  if (app.isPackaged) { checkUpdate(); setInterval(() => checkUpdate(), UPDATE_MINUTES * MINUTE); }
   setInterval(() => tick(), 300);
   setInterval(push, 1000); // the status text counts seconds
   setInterval(() => save({ lastActive: Date.now() }), MINUTE);
