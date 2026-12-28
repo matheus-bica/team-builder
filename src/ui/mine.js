@@ -11,21 +11,39 @@ $('#addform').onsubmit = async (e) => {
   if (added) { $('#newname').value = ''; $('#add').click(); }
 };
 
+const levels = ['#from', '#to'].map($);
+for (const s of levels) s.onchange = () => api.setKeyRange(...levels.map((x) => x.value));
+function showRange(me) {
+  const known = me ? [...(me.rio?.data?.best ?? []), ...me.history].map((r) => r.level) : [], { from, to } = me?.range ?? {};
+  $('#range').hidden = !known.length;
+  if (!known.length) return;
+  const all = [...known, ...(me.teams ? [me.teams.lowest] : []), from, to].filter(Boolean), low = Math.min(...all), high = Math.max(...all);
+  for (const [s, value] of [[levels[0], from], [levels[1], to]]) {
+    if (s.dataset.span !== `${low} ${high}`) { // only when it changes, or an open menu would close
+      s.replaceChildren(el('option', { value: '' }, 'any'), ...Array.from({ length: high - low + 1 }, (_, i) => el('option', { value: low + i }, `+${low + i}`)));
+      s.dataset.span = `${low} ${high}`;
+    }
+    s.value = value ?? '';
+  }
+}
+
 const parseCell = (log, note) => (log ? el('td', {}, el('span', { class: 'num', style: `color:${parseColor(log.percent)}` }, String(log.percent)), el('small', {}, note)) : null);
 
 function keysTable(me, state) {
-  const best = me.rio?.data?.best ?? [];
+  const { from, to } = me.range, limited = Boolean(from || to), counts = inRange(me.range);
+  const worth = (r) => (r.timed === false ? r.level - 1 : r.level); // as in bestRun: over time counts one level less
+  const best = (limited ? [...(me.rio?.data?.best ?? []), ...me.history].filter(counts).sort((a, b) => worth(b) - worth(a) || (a.ms ?? Infinity) - (b.ms ?? Infinity)) : me.rio?.data?.best) ?? [];
   const missing = () => el('td', {}, !state.settings.hasKey ? el('span', { class: 'quiet' }, 'logs off') : gap(me.logs ?? me.wcl, 'no logs') ?? el('span', { class: 'quiet' }, '–'));
   return el('table', {},
     el('thead', {}, el('tr', {}, ...['Dungeon', 'Best key', 'Top key parse', 'Best parse', me.healing ? 'HPS' : 'DPS', 'Timed at top'].map((text) => el('th', { scope: 'col' }, text)))),
     el('tbody', {}, ...state.dungeons.map((d) => {
-      const run = best.find((r) => same(r.dungeon, d.name)), logs = me.history.filter((r) => same(r.dungeon, d.name) && r.percent != null);
+      const run = best.find((r) => same(r.dungeon, d.name)), logs = me.history.filter((r) => same(r.dungeon, d.name) && r.percent != null && counts(r));
       const [top] = [...logs].sort((a, b) => b.level - a.level || b.percent - a.percent), [high] = [...logs].sort((a, b) => b.percent - a.percent || b.level - a.level);
-      const log = me.logs?.data?.list.find((l) => same(l.dungeon, d.name)); // highest key first
-      const record = me.record.find((r) => same(r.dungeon, d.name));
+      const log = me.logs?.data?.list.find((l) => same(l.dungeon, d.name) && counts(l)) ?? top; // highest key first, but only the first 20
+      const record = me.record.find((r) => same(r.dungeon, d.name)), limit = run && (run.limit ?? limitOf(d.name, state));
       return el('tr', { ...older(me, d.name), onclick: () => api.select(me.key, d.name) },
         el('th', { scope: 'row' }, el('span', {}, d.icon ? picture(d.icon) : null, el('button', { class: 'link' }, d.name))),
-        el('td', {}, ...(run ? [el('span', { class: `num ${run.timed ? '' : 'quiet'}` }, `+${run.level}`), el('small', {}, timeLeft(run))] : [gap(me.rio, 'no profile') ?? el('span', { class: 'quiet' }, 'no run')])),
+        el('td', {}, ...(run ? [el('span', { class: `num ${run.timed === false ? 'quiet' : ''}` }, keyText(run, limit)), el('small', {}, run.ms && limit ? timeLeft({ ...run, limit }) : run.timed === false ? 'over time' : '')] : [(limited ? null : gap(me.rio, 'no profile')) ?? el('span', { class: 'quiet' }, limited ? 'none' : 'no run')])),
         parseCell(top, `at +${top?.level}`) ?? missing(), parseCell(high, `at +${high?.level}`) ?? missing(),
         el('td', {}, el('span', { class: 'num' }, log?.amount == null ? '–' : compact.format(log.amount)), log?.amount == null ? null : el('small', {}, `at +${log.level}`)),
         el('td', {}, record ? el('span', {}, `${record.timed} of ${record.tried}`) : '–', record ? el('small', {}, `${record.spec} +${record.level}`) : null));
@@ -61,14 +79,14 @@ function teamTab(me) {
     const why = me.teamsState === 'loading' ? 'Loading who you played with…' : me.teamsState === 'error' ? 'Raider.IO did not answer. Press Refresh to try again.' : 'No finished keys yet this season.';
     return [el('p', { class: 'empty' }, why)];
   }
-  const { known, from, lowest, highest, total, specs, pairs, comps, mates, lust } = teams;
-  const step = (text, to, about) => el('button', { 'aria-label': about, disabled: to < lowest || to > highest, onclick: () => api.setTeamsFrom(to) }, text);
+  const { known, lowest, highest, total, specs, pairs, comps, mates, lust } = teams;
+  const source = `Team only knows the ${known} ${known === 1 ? 'key' : 'keys'} saved so far, ${lowest === highest ? `all +${lowest}` : `+${lowest} to +${highest}`}. Raider.IO shows who was in your best and latest runs, not in older or lower ones. Each Refresh adds new ones.`;
+  if (!total) return [el('p', { class: 'empty' }, 'No saved keys at these levels.'), el('p', { class: 'quiet' }, source)];
   const names = { TANK: 'Tanks', HEALER: 'Healers', DAMAGER: 'DPS' }, members = (entry) => el('span', { class: 'members' }, ...entry.members.map(member));
   const [withLust, without] = [true, false].map((has) => lust.find((l) => l.has === has));
   return [
     el('div', { class: 'title' }, el('p', { class: 'reliability' }, el('b', {}, `${total.timed} of ${total.tried} timed`), ` (${Math.round(100 * total.timed / total.tried)}%)`,
-      el('small', { class: 'quiet' }, `The ${known} keys saved so far, from your best and latest runs on Raider.IO. Each Refresh adds your new ones.`)),
-      lowest === highest ? el('span', { class: 'quiet' }, `All saved keys are +${highest}`) : el('span', { class: 'key', title: 'Low keys are nearly always timed, so they hide what works' }, step('−', from - 1, 'Include lower keys'), `Keys +${from} and up`, step('+', from + 1, 'Only higher keys'))),
+      el('small', { class: 'quiet' }, source))),
     el('div', { class: 'pairs' }, ...['HEALER', 'DAMAGER', 'TANK'].filter((role) => specs[role].list.length || specs[role].few).map((role) => rateTable(names[role], specs[role].list, member,
       specs[role].few ? `${specs[role].list.length ? 'And ' : ''}${specs[role].few} ${specs[role].few === 1 ? 'spec' : 'specs'} with only 1 run` : null))),
     comps.length ? rateTable('Teams you played more than once', comps, members) : rateTable('Teams', [], members, 'No team of the same five specs more than once at these levels.'),
@@ -82,10 +100,11 @@ let mineTab = 'Keys';
 const mineTabs = (raids) => el('div', { class: 'steps' }, ...['Keys', 'Team', ...(raids ? ['Raids'] : [])].map((name) => el('button', { 'aria-pressed': mineTab === name, onclick: () => { mineTab = name; showMine(lastState); } }, name)));
 
 function numbers(me, state) {
-  const data = me.rio?.data, others = otherScores(me);
+  const data = me.rio?.data, others = otherScores(me), busy = [me.rio, me.logs].some((x) => x?.busy || x?.status === 'loading');
   return [
     el('header', { class: 'person', style: classStyle(me) }, portrait(me),
       el('div', { class: 'who' }, el('h1', {}, me.name), el('div', { class: 'quiet' }, [data?.realm ?? me.realm, specOf(me)].filter(Boolean).join(', ')),
+        el('button', { id: 'refresh', title: `Your characters are only looked up when you add them or press this.${state.settings.hasKey ? ' Costs 8 Warcraft Logs points.' : ''}`, disabled: busy, onclick: () => api.refreshMe() }, busy ? 'Refreshing…' : `Refresh ${me.name}`),
         el('button', { class: 'link', onclick: () => api.removeCharacter() }, 'Remove from this list'),
         me.minutesOld == null ? null : el('span', { class: 'quiet age' }, me.minutesOld < 1 ? 'Updated just now' : `Updated ${me.minutesOld < 60 ? `${me.minutesOld} min` : me.minutesOld < 1440 ? `${Math.floor(me.minutesOld / 60)} h` : `${Math.floor(me.minutesOld / 1440)} days`} ago`)),
       el('div', { class: 'total' }, el('div', { class: 'num', style: scoreStyle(me) }, data?.score ? String(Math.round(data.score)) : '–'),
@@ -100,6 +119,7 @@ function numbers(me, state) {
 function showMine(state) {
   const me = facing(state.me);
   $('#characters').replaceChildren(...state.characters.map((c) => el('button', { 'aria-pressed': c.current, style: classStyle(c), title: c.realm, onclick: () => api.setMine(c.key) }, c.name)));
+  showRange(me);
   $('#kind').replaceChildren(...(me ? [viewSwitch(me)] : []));
   $('.numbers').replaceChildren(...(me ? numbers(me, state) : [el('p', { class: 'empty' }, 'Log in to WoW with the addon on and your character shows up here, or add one by name.')]));
 }

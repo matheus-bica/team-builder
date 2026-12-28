@@ -194,14 +194,16 @@ async function loadAlt(key) {
   await Promise.all(parts.filter(([part]) => !SETTLED.includes(results.get(key)?.[part]?.status)).map(([, load]) => load()));
 }
 
-let teamsFrom = null; // lowest key level in the team statistics, chosen by hand
+let keyRange = { from: null, to: null }; // the key levels My parses looks at
 const className = (name) => ({ DEATHKNIGHT: 'Death Knight', DEMONHUNTER: 'Demon Hunter' }[name] ?? name.charAt(0) + name.slice(1).toLowerCase());
 function viewMine(player, show) {
   const found = results.get(player.key) ?? {}, { prefix } = viewOf(player), progress = found.rio?.data?.progress ?? {};
   const ages = [found.rio?.at, found[`${prefix}logs`]?.at].filter(Boolean);
   return {
     ...show(player),
-    teams: once(`teams ${player.key}`, [found.teams?.data, teamsFrom, withRole(player).class], () => teamStats(found.teams?.data?.runs ?? [], className(withRole(player).class), teamsFrom)), teamsState: found.teams?.busy ? 'loading' : found.teams?.status,
+    range: keyRange,
+    record: once(`record ${player.key}`, [historyOf(player.key).runs, keyRange], () => keyRecord(historyOf(player.key).runs.filter((r) => r.level >= (keyRange.from ?? 0) && r.level <= (keyRange.to ?? Infinity)))),
+    teams: once(`teams ${player.key}`, [found.teams?.data, keyRange, withRole(player).class], () => teamStats(found.teams?.data?.runs ?? [], className(withRole(player).class), keyRange)), teamsState: found.teams?.busy ? 'loading' : found.teams?.status,
     minutesOld: ages.length ? Math.floor((Date.now() - Math.min(...ages)) / MINUTE) : null,
     raids: raids.filter((r) => RAIDS && r.current).sort((a, b) => b.bosses.length - a.bosses.length).map((r) => ({
       name: r.name, bosses: r.bosses,
@@ -355,13 +357,13 @@ async function loadMyRuns() {
 }
 
 // Applicants can come back after another key.
-const isOld = (key) => { const at = results.get(key)?.wcl?.at; return Boolean(at) && Date.now() - at > KEEP; };
+const isOld = (key) => { const found = results.get(key), at = found?.wcl?.at ?? found?.rio?.at; return Boolean(at) && Date.now() - at > KEEP; };
 
-async function lookUpAll(again = false) {
+async function lookUpAll() {
   await loadSeason();
   loadMyRuns();
   const { players } = tracker.current;
-  for (const player of again ? players : tracker.everyone) lookUp(player, again || (players.includes(player) && isOld(player.key))); // no points for renewing people who left
+  for (const player of tracker.everyone) lookUp(player, players.includes(player) && isOld(player.key)); // no points for renewing people who left
 }
 
 // Runs only while "My parses" is open.
@@ -525,7 +527,6 @@ function toggleMine() {
 // ---- requests from the window
 
 const current = (key) => people().find((p) => p.key === key);
-const dropAlt = () => { for (const [key, entry] of results) if (!key.startsWith('me ')) for (const part of Object.keys(entry)) if (part.startsWith('alt ')) delete entry[part]; };
 const CLIENT_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const handlers = {
   state: view,
@@ -582,15 +583,7 @@ const handlers = {
   },
   // Name-Realm the way /w wants it.
   copyName(key) { const player = current(key); if (player) clipboard.writeText(`${player.name}-${player.realm.replace(/ /g, '')}`); },
-  // In My parses only your character, otherwise the applicants.
-  refresh() {
-    if (panel === 'me') return void lookUpMe(true);
-    lookup.refresh();
-    if (tracker.current.kind === 'TEST') return;
-    dropAlt();
-    lookUpAll(true);
-    if (selected) loadAlt(selected);
-  },
+  refreshMe() { lookUpMe(true); },
   // Asked for by name, so also logs of a minute ago are renewed.
   async refreshPlayer(key) {
     const player = current(key), entry = results.get(key);
@@ -607,7 +600,7 @@ const handlers = {
     else if (part in DEFAULTS && [0, 1, 2, 4].includes(value)) save(kind === 'raidWeights' ? { raidWeights: { ...raidWeights(), [part]: value } } : { weights: { ...weights(), [part]: value } });
     push();
   },
-  setTeamsFrom(level) { teamsFrom = Math.max(2, Math.min(40, Math.round(Number(level)) || 2)); push(); },
+  setKeyRange(from, to) { [from, to] = [from, to].map((n) => Math.round(Number(n)) || null); keyRange = from && to && from > to ? { from: to, to: from } : { from, to }; push(); },
   setKey(level) { keyLevel = Math.max(2, Math.min(40, Math.round(Number(level)) || 2)); push(); },
   paste(text) {
     const players = parsePaste(String(text));

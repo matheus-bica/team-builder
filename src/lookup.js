@@ -263,7 +263,7 @@ function createLookup({ fetch, now = Date.now, credentials, saved = [] }) {
       all, dungeons: found.map((d) => d.dungeon),
       list: found.flatMap((d) => d.runs.filter((r) => r.code).sort((a, b) => b.level - a.level || b.percent - a.percent).slice(0, 20)
         .map((r) => ({ dungeon: d.dungeon, level: r.level, percent: r.percent, amount: r.amount, spec: r.spec, timed: r.timed, ms: r.ms, score: r.score, date: r.start, code: r.code, fight: r.fight, url: url(r) }))),
-      runs: found.flatMap((d) => d.runs.map(({ code, fight, amount, ms, score, ...r }) => ({ dungeon: d.dungeon, ...r, log: code ? url({ code, fight }) : null }))),
+      runs: found.flatMap((d) => d.runs.map(({ code, fight, score, ...r }) => ({ dungeon: d.dungeon, ...r, log: code ? url({ code, fight }) : null }))),
     };
   }
 

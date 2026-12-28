@@ -7,7 +7,7 @@ function mergeRuns(raiderio, logged) {
   const runs = raiderio.map((r) => ({ ...r })), known = [...runs];
   for (const run of logged) {
     const twin = known.find((r) => plain(r.dungeon) === plain(run.dungeon) && r.level === run.level && Math.abs(r.start - run.start) < SAME_RUN);
-    if (twin) Object.assign(twin, { percent: run.percent, log: run.log });
+    if (twin) Object.assign(twin, { percent: run.percent, amount: run.amount, log: run.log });
     else runs.push(run);
   }
   return runs.sort((a, b) => b.start - a.start);

@@ -1,5 +1,4 @@
 // The window: tabs, settings, and which part is open next to the list.
-$('#refresh').onclick = refreshAll;
 $('#hide').onclick = () => api.hide();
 $('#back').onclick = () => api.openPanel(null);
 document.querySelectorAll('[data-panel]').forEach((b) => { b.onclick = () => api.openPanel(b.dataset.panel); });
@@ -51,7 +50,7 @@ function showPlayer(state) {
 }
 
 const PANELS = { player: showPlayer, me: showMine, settings: showSettings };
-start((state) => {
+start((state) => keepFocus(() => {
   const { panel } = state, player = findPlayer(state, state.selected);
   document.body.classList.toggle('wide', Boolean(panel));
   $('.pane').hidden = $('#back').hidden = !panel;
@@ -69,4 +68,4 @@ start((state) => {
   if (!started && !state.settings.hasKey) $('.settings').prepend($('#keypart')); // the first thing to do on a new computer
   started = true;
   PANELS[panel]?.(state);
-});
+}));
