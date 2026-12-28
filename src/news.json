@@ -1,4 +1,5 @@
 [
+  {"version": "1.7.0", "date": "2026-12-28", "changes": ["Stretch the window and everything in it grows along, so it is readable on large screens such as 4K and 8K.", "Or choose a text size yourself, up to 400%: at the top of Settings, or with Ctrl (Mac: ⌘) and + or −. With 0 it follows the window again.", "On a large screen the first window of a new installation is larger too."]},
   {"version": "1.6.1", "date": "2026-12-28", "changes": ["A red box in the pictures shows what changed.", "One click opens a picture large, also when you click twice."]},
   {"version": "1.6.0", "date": "2026-12-28", "changes": ["After an update the app shows what changed, with a picture of before and after.", "The new Versions page has the changes of every version. What is new since your last update is marked. You find it in Settings."]},
   {"version": "1.5.4", "date": "2026-12-28", "changes": ["The title now shows your listed key: the dungeon with its icon, the level and the number of applicants.", "If WoW does not give the level, for example with a friend's key, you can set it with − and + next to the title."]},

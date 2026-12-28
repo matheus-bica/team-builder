@@ -65,7 +65,12 @@ if (process.versions.electron) {
     const key = async () => { await wait(300); return js('[document.querySelector(".status b").textContent, document.querySelector("#yourkey").hidden ? "nothing to set" : document.querySelector("#target").textContent].join()'); }, keys = [await key()];
     await js('document.querySelector("#higher").click()'); keys.push(await key());
     onText('LISTED\t3\t1\t0\t1\tMurder Row (Mythic Keystone)\t0\t1\t16\n1\tBob-Stormrage\tMAGE\tDAMAGER\t330\t3000\tFrost'); keys.push(await key());
-    console.log(`RESULT ${JSON.stringify({ keys, steps, copied, saved, tested, before, asked, loadAll, load, closed, again: place })}`);
+    // The text size: chosen, refused when it does not exist, and with the window again.
+    const size = async (value) => { await js(`api.setTextSize(${JSON.stringify(value)})`); await wait(300); return js('api.state().then((s) => [s.textSize.chosen, s.textSize.now, innerWidth >= 1029].join())'); }, sizes = [];
+    win.setSize(1100, 780);
+    for (const value of [1.25, 7, 'auto']) sizes.push(await size(value));
+    win.setSize(1100, 780); await wait(300); sizes.push(await size('auto'));
+    console.log(`RESULT ${JSON.stringify({ sizes, keys, steps, copied, saved, tested, before, asked, loadAll, load, closed, again: place })}`);
     app.exit();
   }).catch((e) => { console.log(e); app.exit(1); });
 } else {
@@ -78,7 +83,7 @@ if (process.versions.electron) {
       assert.deepEqual(JSON.parse(/RESULT (.*)/.exec(out)?.[1] ?? JSON.stringify(out)), {
         steps: ['Where is WoW installed?,Choose folder', 'Where is WoW installed?,Choose folder', 'Add the addon to WoW,Install addon', 'Addon installed,', 'Update the addon,Update addon'], copied: true, saved: [false, false, true],
         tested: ['The test failed. Warcraft Logs rejected the API key. Paste the client ID and the client secret again.', 'The key works. 3% of this hour’s allowance used.'],
-        before: 0, asked: 1, loadAll: 'Load all (2 points)', load: 2, closed: 'taskbar', again: 'shown', keys: ['Murder Row,Set key', 'Murder Row,Key +15', 'Murder Row +16,nothing to set'] });
+        before: 0, asked: 1, loadAll: 'Load all (2 points)', load: 2, closed: 'taskbar', again: 'shown', sizes: ['1.25,1.25,true', '1.25,1.25,true', 'auto,1,true', 'auto,1,true'], keys: ['Murder Row,Set key', 'Murder Row,Key +15', 'Murder Row +16,nothing to set'] });
     } finally { fs.rmSync(data, { recursive: true, force: true }); }
   });
 }
