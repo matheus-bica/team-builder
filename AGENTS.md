@@ -32,7 +32,8 @@ This file is for every AI agent and person who works here. `CLAUDE.md` only poin
 - Never delete a screenshot that does not contain the addon's own pattern.
 - The scripts in `src/ui/` share one scope. Do not declare the same `const` name in two files.
 - Do not change file permissions. On Windows, or a shared drive: `git config core.fileMode false`.
-- Pictures and examples use made-up players only.
+- Pictures and examples use made-up players only. Make release pictures with `npm run pictures`, never by hand when the script can do it, and look at them.
+- Before you call a change done, go through [Good enough to publish](RELEASING.md#good-enough-to-publish).
 - Do not publish a release or merge to `main` unless Matheus asks for it.
 
 ## Making a release
@@ -42,10 +43,10 @@ Only when Matheus asks for it. Follow this order and do not skip a step. The com
 1. Merge the pull request, get the newest `main` and run `npm ci`.
 2. Raise the version in `package.json`: the last number for fixes, the middle one for something new. Changed the addon? Its version in `TeamBuilder.toc` must be higher too.
 3. Add the new first entry in `src/news.json`. The Versions page and GitHub both use it.
-4. Put `before.png` and `after.png` in `docs/pictures/<version>/`: made-up players, a red box around the change (`scripts/mark.js`).
+4. Make the pictures with `npm run pictures -- --mark "<selector of the change>"`, look at both, and move them from `docs/pictures/next/` to `docs/pictures/<version>/`.
 5. Check the text with `NOTES=1 npm run -s release`, commit and push.
 6. Run `npm run -s release`. It tests, builds Windows, Mac and the addon, uploads a prerelease and starts the Windows check.
-7. Wait until the Windows check passes, and open the Mac download once. If something fails, stop, fix it and tell Matheus.
+7. Wait until the Windows check passes, compare the uploaded files with `dist/`, and open the Mac download once. If something fails, stop, fix it and tell Matheus.
 8. Only then make it the latest: `gh release edit vX.Y.Z --prerelease=false --latest`.
 9. Check that an installed app finds the update, and tell Matheus what was not tested.
 
