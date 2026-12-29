@@ -9,6 +9,7 @@
     "test": "node --test",
     "build:mac": "node scripts/build-mac.mjs",
     "build:windows": "node scripts/build-windows.mjs",
+    "pictures": "node scripts/screenshots.js",
     "release": "node scripts/release.mjs"
   },
   "devDependencies": {
