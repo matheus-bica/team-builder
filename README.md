@@ -85,4 +85,6 @@ The code is in [TeamBuilder.lua](addon/TeamBuilder/TeamBuilder.lua) (sends), [ga
 
 `npm install`, then `npm start`, `npm test`, `npm run build:mac` or `npm run build:windows` (both on a Mac).
 
+[RELEASING.md](RELEASING.md) explains how to make a change and publish a new version.
+
 Not affiliated with Blizzard, Raider.IO or Warcraft Logs.
