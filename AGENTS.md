@@ -35,6 +35,20 @@ This file is for every AI agent and person who works here. `CLAUDE.md` only poin
 - Pictures and examples use made-up players only.
 - Do not publish a release or merge to `main` unless Matheus asks for it.
 
+## Making a release
+
+Only when Matheus asks for it. Follow this order and do not skip a step. The commands are in [RELEASING.md, part 2](RELEASING.md#part-2-publish).
+
+1. Merge the pull request, get the newest `main` and run `npm ci`.
+2. Raise the version in `package.json`: the last number for fixes, the middle one for something new. Changed the addon? Its version in `TeamBuilder.toc` must be higher too.
+3. Add the new first entry in `src/news.json`. The Versions page and GitHub both use it.
+4. Put `before.png` and `after.png` in `docs/pictures/<version>/`: made-up players, a red box around the change (`scripts/mark.js`).
+5. Check the text with `NOTES=1 npm run -s release`, commit and push.
+6. Run `npm run -s release`. It tests, builds Windows, Mac and the addon, uploads a prerelease and starts the Windows check.
+7. Wait until the Windows check passes, and open the Mac download once. If something fails, stop, fix it and tell Matheus.
+8. Only then make it the latest: `gh release edit vX.Y.Z --prerelease=false --latest`.
+9. Check that an installed app finds the update, and tell Matheus what was not tested.
+
 ## Decisions already made
 
 Do not undo these in a pull request about something else. If one should change, ask Matheus first.
