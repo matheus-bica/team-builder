@@ -1,13 +1,23 @@
 // The current applicant list, and an honest sentence about how complete it is.
 const SILENCE = 135_000; // the addon resends at least every minute while listed
+const LINGER = 15_000; // how long someone who left stays in the list
 
 function createTracker() {
   let current = { kind: null, total: 0, hidden: 0, region: null, activity: null, difficulty: 0, teamSize: 0, team: [], left: [], players: [] };
   let lastAt = 0;
+  const goneAt = new Map(); // key -> when they left. The addon keeps sending them, so the app remembers who is done
   return {
     get current() { return current; },
     get everyone() { return [...current.players, ...current.left]; },
-    apply(message, now) { current = message; lastAt = now; },
+    apply(message, now) {
+      current = message; lastAt = now;
+      if (message.kind === 'CLOSED') goneAt.clear();
+      for (const p of message.players) goneAt.delete(p.key); // applied again
+      for (const p of message.left) if (!goneAt.has(p.key)) goneAt.set(p.key, now);
+    },
+    // open: the player whose page is open, who stays until it closes
+    leftAt(now, open) { return current.left.filter((p) => p.key === open || now - goneAt.get(p.key) < LINGER); },
+    clearLeft() { for (const p of current.left) goneAt.set(p.key, -Infinity); },
     paste(players, now) {
       current = { ...current, kind: 'PASTE', total: players.length, hidden: 0, players, team: [], left: [], teamSize: 0 };
       lastAt = now;
@@ -24,7 +34,7 @@ function createTracker() {
       if (got < total) {
         return { level: 'warn', text: `${got} of ${total} applicants received${hidden ? `, ${hidden} hidden by WoW` : ''}` };
       }
-      return got ? { level: 'ok', text: `${got} ${got === 1 ? 'applicant' : 'applicants'}` } : { level: 'ok', text: 'Listed, no applicants yet', hint: 'They show up here as soon as they apply.' };
+      return got ? { level: 'ok', text: `${got} ${got === 1 ? 'applicant' : 'applicants'}` } : { level: 'ok', text: 'Listed, no applicants right now', hint: 'They show up here as soon as they apply.' };
     },
   };
 }

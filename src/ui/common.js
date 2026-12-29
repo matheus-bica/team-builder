@@ -129,10 +129,11 @@ function raidProgress(player, state) {
 // An update replaces buttons. This puts the keyboard back on the same one.
 function keepFocus(update) {
   const name = (b) => b.id || b.ariaLabel || b.textContent, alike = (b) => [...document.querySelectorAll('button')].filter((o) => name(o) === name(b));
-  const at = document.activeElement, place = at?.matches('button') ? alike(at).indexOf(at) : -1;
+  const at = document.activeElement, place = at?.matches('button') ? alike(at).indexOf(at) : -1, inList = at?.closest('.rows');
   update();
   if (place >= 0 && !at.isConnected) (alike(at)[place] ?? alike(at)[0])?.focus({ preventScroll: true });
   else if (at?.isConnected && at !== document.activeElement) at.focus({ preventScroll: true }); // taken out and put back
+  if (inList && document.activeElement === document.body) ([...document.querySelectorAll('.rows:not([hidden]) .row')].at(-1) ?? document.querySelector('[data-panel=me]')).focus({ preventScroll: true }); // cleared or gone after a while
 }
 
 // The game knows the score of this moment, Raider.IO can be hours behind.
@@ -231,7 +232,7 @@ function showRows(state) {
   list.replaceChildren(
     ...(out ? [el('p', { class: 'filtered' }, shown.length ? `${out} hidden by your filter` : `None of the ${out} applicants match your filter`, el('button', { onclick: () => api.setFilter({ roles: [], classes: [] }) }, 'Show all'))] : []),
     ...inOrder(shown),
-    ...(state.left.length ? [el('h2', { class: 'heading' }, 'No longer applying'), ...state.left.map((p) => row({ ...p, gone: true }, state))] : []));
+    ...(state.left.length ? [el('div', { class: 'heading departed' }, el('h2', {}, 'No longer applying'), state.left.some((p) => state.panel !== 'player' || p.key !== state.selected) ? el('button', { 'aria-label': 'Clear people who no longer apply', title: 'Remove them now. By themselves they disappear after 15 seconds', onclick: () => api.clearLeft() }, 'Clear') : null), ...state.left.map((p) => row({ ...p, gone: true }, state))] : []));
   showWaiting(state);
   if (focused) [...list.children].find((n) => n.dataset.key === focused)?.focus();
 }

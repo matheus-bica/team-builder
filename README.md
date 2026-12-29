@@ -36,6 +36,7 @@ The app looks for new versions when it opens, when you list a key and every 15 m
 - **Each row:** score, best key in your dungeon with the time left, parse, and dps or hps. `+`, `++` and `+++` show how many levels the key went up.
 - **Marks:** friends, guild members, people who applied together, and players the game marks as leavers.
 - **Filters:** show only some roles, classes or specs.
+- **No longer applying:** people who left or were declined stay below the list for 15 seconds, with the reason. **Clear** removes them right away.
 - **Slim:** shorter rows, to see more people at once.
 - **Click an applicant** for all dungeons, their latest runs and links to their logs.
 

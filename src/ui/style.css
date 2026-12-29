@@ -144,6 +144,9 @@ body:has(#large[open]) .bar { -webkit-app-region: no-drag; } /* or Windows takes
 .good { color: #7fdc6a; }
 .heading { margin: 10px 8px 4px; font-size: 13px; font-weight: 600; color: var(--gold); }
 .heading .quiet { font-weight: 500; }
+.departed { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
+.departed h2 { margin: 0; font: inherit; }
+.departed button { padding: 3px 11px; font-size: 13px; font-weight: 400; color: var(--text); }
 .reliability { margin: 18px 0 0; }
 .reliability b { font-size: 17px; }
 .specs { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 12.5px; color: var(--quiet); }

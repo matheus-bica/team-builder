@@ -222,7 +222,7 @@ function viewMine(player, show) {
 }
 
 function view() {
-  const { players, team, left } = tracker.current, raid = listedRaid(), here = listedDungeon();
+  const { players, team } = tracker.current, left = tracker.leftAt(Date.now(), panel === 'player' ? selected : null), raid = listedRaid(), here = listedDungeon();
   const limit = here ? [...results.values()].flatMap((f) => f.rio?.data?.best ?? []).find((r) => sameDungeon(r.dungeon, here))?.limit ?? null : null; // the same for everyone
   const show = (p) => {
     const found = results.get(p.key) ?? {}, rio = found.rio?.data;
@@ -641,6 +641,7 @@ const handlers = {
   },
   setKeyRange(from, to) { [from, to] = [from, to].map((n) => Math.round(Number(n)) || null); keyRange = from && to && from > to ? { from: to, to: from } : { from, to }; push(); },
   setKey(level) { keyLevel = Math.max(2, Math.min(40, Math.round(Number(level)) || 2)); push(); },
+  clearLeft() { tracker.clearLeft(); push(); },
   paste(text) {
     const players = parsePaste(String(text));
     notice = players.length ? null : 'No names found. Paste one Name-Realm per line.';
