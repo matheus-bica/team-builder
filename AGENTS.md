@@ -2,6 +2,8 @@
 
 A World of Warcraft Retail addon (Lua) and an Electron app for Windows 11 x64 and macOS on Apple silicon. It shows Raider.IO and Warcraft Logs data of the players who apply to your Mythic+ group, before you accept them.
 
+This file is for every AI agent and person who works here. `CLAUDE.md` only points to it, so write rules here and nowhere else.
+
 - [README.md](README.md): what the app does and how the list gets from the game to the app
 - [RELEASING.md](RELEASING.md): **follow it for every change**, pull request, version and release
 
@@ -32,3 +34,51 @@ A World of Warcraft Retail addon (Lua) and an Electron app for Windows 11 x64 an
 - Do not change file permissions. On Windows, or a shared drive: `git config core.fileMode false`.
 - Pictures and examples use made-up players only.
 - Do not publish a release or merge to `main` unless Matheus asks for it.
+
+## Decisions already made
+
+Do not undo these in a pull request about something else. If one should change, ask Matheus first.
+
+**What the app is for**
+- Simple and light: one window, plain HTML, CSS and JavaScript, no new dependency for a few lines.
+- Never silently empty. The app always says what it knows, such as "3 of 5 applicants received" or "logs hidden". Where there is nothing to show, show nothing, not a placeholder.
+- Do not ask for what the app can detect. Setting something by hand is only the fallback.
+- Mythic+ first. Raid logs are off with one switch, `RAIDS` in `src/main.js`.
+- Accepting and declining stays in the game.
+
+**The list**
+- The title is the listed dungeon with its icon and the level of your key. − and + show only when WoW does not tell the level.
+- One list, no separate areas per role: roles the group still needs come first, then the best parse on a key close to yours. Nobody is marked as "best".
+- The role someone applied for decides what is shown first: damage for DPS and tanks, healing for healers.
+- People who applied together stay together in one frame, because you accept them as one.
+- People who left or were declined stay in gray, with the reason.
+- Only applicants are looked up, not your own team, because each lookup costs a point.
+
+**The window**
+- It floats above the game and keeps its size and place. On Windows, Hide minimizes it to the taskbar.
+- A chosen text size is the start, and stretching the window changes it from there. Smallest window: 1030 × 480.
+- Our own icon, with tank, DPS and healer. No Blizzard logo or art.
+
+**Warcraft Logs points**
+- Measured on a free key: 1,000 points an hour, and inside that only 250 for parses and logs. Measure again before adding a request, do not trust the help pages.
+- An applicant costs 1 point, for the listed dungeon only. Each other dungeon has a Load button for 1 more. Your own character costs 8, and only when added or refreshed by hand.
+- Kicks and deaths are links to the website, because loading them cost too much.
+- Everyone uses their own client ID and secret, stored encrypted on their own computer.
+
+**What WoW does not allow**
+- Addons cannot use the internet, and saved addon data reaches the disk only at logout or reload. That is why the list goes through the log.
+- Addons cannot read the note of an applicant, the title of a listing or the key in someone's bag.
+- The app cannot send anything back to the game.
+
+**Updates**
+- App and addon are always updated together, with no choice to skip one.
+- The Update screen never opens over something the player is reading. Then only the warning shows.
+
+**Lessons from real bugs**
+- The top bar drags the window, so Windows ignores clicks on anything drawn over it, and simulated clicks do not show this. Test it with a real mouse.
+- Raider.IO can fail on a first start. The app must keep working and try again.
+- Do not sign the Mac app you use yourself again: macOS then refuses the saved key.
+
+**Wanted later, not decided yet:** a color-blind mode, a notification for updates, the key level of a friend through LibKeystone, Slim as the default.
+
+Made a new decision with Matheus? Add it here in the same pull request, in one line, and remove the line it replaces.
