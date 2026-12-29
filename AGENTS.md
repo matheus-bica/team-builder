@@ -72,7 +72,8 @@ Do not undo these in a pull request about something else. If one should change, 
 **The window**
 - It floats above the game by default and keeps its size and place. On Windows, Settings offers a normal window and Hide minimizes it to the taskbar.
 - A chosen text size is the start, and stretching the window changes it from there. Smallest window: 1030 × 480.
-- Our own icon, with tank, DPS and healer. No Blizzard logo or art.
+- Our own icon, the W made by Bruno, the same for the app and the addon. No Blizzard logo or art.
+- The in-game icon shows only while your group is listed, or with Show preview in `/tb settings`. It starts unlocked.
 
 **Warcraft Logs points**
 - Measured on a free key: 1,000 points an hour, and inside that only 250 for parses and logs. Measure again before adding a request, do not trust the help pages.

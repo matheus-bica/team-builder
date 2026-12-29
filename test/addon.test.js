@@ -126,7 +126,7 @@ test('shows the active indicator only while monitoring a listed group', () => {
   assert.equal(shots.length, 1);
   run('LISTED = false; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); wait(1); assert(not TeamBuilderStatus.shown)');
   assert.equal(shots.length, 1, 'the indicator updates during the screenshot cooldown');
-  run('LISTED = true; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); wait(1); assert(TeamBuilderStatus.shown)');
+  run('LISTED = 1; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); wait(1); assert(TeamBuilderStatus.shown)'); // in the game a yes is not always exactly true
   run('SlashCmdList.TEAMBUILDER("off"); assert(not TeamBuilderStatus.shown)');
   run('SlashCmdList.TEAMBUILDER("on"); wait(1); assert(TeamBuilderStatus.shown)');
   run('fire("PLAYER_ENTERING_WORLD"); assert(not TeamBuilderStatus.shown)');

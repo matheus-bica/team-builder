@@ -226,7 +226,7 @@ status:SetScript("OnHide", stopDragging)
 
 local function refreshStatus()
     local listed = ready and not TeamBuilderDB.off and C_LFGList.HasActiveEntryInfo()
-    status:SetShown(ready and (preview or listed == true))
+    status:SetShown(ready and (preview or listed) and true or false)
     return listed
 end
 

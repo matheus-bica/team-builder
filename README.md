@@ -73,17 +73,6 @@ Run the packaging scripts on a Mac. For Apple silicon releases, use an Apple sil
 | `npm run build:mac -- share` | `Team-Builder-Mac.zip` for distribution |
 | `npm run build:windows` | Windows installer, portable Windows ZIP, and standalone addon ZIP |
 
-To publish, authenticate GitHub CLI with `gh auth login` using an account with write access to the repository. Place the existing private update signing key at `.update-key.pem` in the repository root. The key must match the public key bundled in the app. Keep it out of Git.
-
-1. Choose the next app version and update both `package.json` and `package-lock.json`. For example, run `npm version patch --no-git-tag-version` for a patch release. Commit and push the release changes to the default branch before publishing.
-2. Add a matching entry to `src/news.json` with the release notes. Add `before.png` and `after.png` under `docs/pictures/<version>/`, or set `"pictures": false` in the entry. Run `npm ci` and then `npm run release`. The release script runs the tests, builds the packages, signs `update.json`, publishes a GitHub prerelease, and starts the **Windows check** workflow.
-3. Open **Actions → Windows check** and wait for the run for the new tag to pass. The workflow installs the prerelease on Windows. Its in-app update check uses the release currently marked **Latest**, so verify that the new assets are present before promoting the prerelease.
-4. Promote the prerelease with the following command, replacing `vX.Y.Z` with the new tag. The app discovers the new release once GitHub marks it **Latest**.
-
-   ```sh
-   gh release edit vX.Y.Z --prerelease=false --latest
-   ```
-
 ## How it works
 
 1. List your key in the Group Finder, with the app open.

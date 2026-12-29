@@ -490,6 +490,7 @@ function createWindow() {
     e.preventDefault();
     handlers.setTextSize(by ? textSize.nextSize(sizes(), win.webContents.getZoomFactor(), by) : 'auto');
   });
+  win.on('blur', () => { blurredAt = Date.now(); });
   win.on('focus', () => { hiddenByUser = false; raise(); }); // also a click on the taskbar
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); handlers.hide(); } });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -533,12 +534,12 @@ async function checkUpdate(byHand = false) {
 }
 
 // Next to the clock on Windows: a second way back, and the only place besides Settings to quit.
-let tray = null;
+let tray = null, blurredAt = 0;
 function createTray() {
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'icon.ico')));
   tray.setToolTip('Team Builder');
-  // Clicking the tray can take focus before Electron delivers the event.
-  tray.on('click', () => { if (onScreen()) handlers.hide(); else openWindow(); });
+  // The click itself takes focus from a normal window, so one that just lost it was in front.
+  tray.on('click', () => { if (normalWindow() && onScreen() && Date.now() - blurredAt < 500) handlers.hide(); else toggle(); });
   tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Team Builder', click: openWindow }, { label: 'Quit', click: () => app.quit() }]));
 }
 const onScreen = () => win.isVisible() && !win.isMinimized();
