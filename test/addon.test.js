@@ -9,7 +9,7 @@ const { decodeBitmap, parseMessage } = require('../src/message');
 const { createWatcher } = require('../src/watcher');
 const { createLogReader } = require('../src/gamelog');
 
-function game() {
+function game(saved = '') {
   const S = lauxlib.luaL_newstate(), shots = [];
   lualib.luaL_openlibs(S);
   lua.lua_pushcfunction(S, (s) => { shots.push(JSON.parse(lua.lua_tojsstring(s, 1))); return 0; });
@@ -17,6 +17,7 @@ function game() {
   const run = (code) => { if (lauxlib.luaL_dostring(S, L(code))) throw new Error(lua.lua_tojsstring(S, -1)); };
   run(fs.readFileSync(path.join(__dirname, 'wow-stub.lua'), 'utf8'));
   run(fs.readFileSync(path.join(__dirname, '../addon/TeamBuilder/TeamBuilder.lua'), 'utf8'));
+  run(saved);
   run('fire("ADDON_LOADED", "TeamBuilder")');
   return { run, shots };
 }
@@ -116,6 +117,61 @@ test('/tb off stops screenshots, a lost screenshot is sent again', () => {
   run('SlashCmdList.TEAMBUILDER("off"); LISTED = true; fire("PLAYER_ENTERING_WORLD"); wait(60)');
   assert.equal(shots.length, 0);
   run('BROKEN = true; SlashCmdList.TEAMBUILDER("on"); wait(3); BROKEN = false; local n = SHOTS; wait(6); assert(SHOTS > n)');
+});
+
+test('shows the active indicator only while monitoring a listed group', () => {
+  const { run, shots } = game();
+  run('LISTED = true; fire("PLAYER_ENTERING_WORLD"); assert(not TeamBuilderStatus.shown)');
+  run('wait(4); assert(TeamBuilderStatus.shown)');
+  assert.equal(shots.length, 1);
+  run('LISTED = false; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); wait(1); assert(not TeamBuilderStatus.shown)');
+  assert.equal(shots.length, 1, 'the indicator updates during the screenshot cooldown');
+  run('LISTED = true; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); wait(1); assert(TeamBuilderStatus.shown)');
+  run('SlashCmdList.TEAMBUILDER("off"); assert(not TeamBuilderStatus.shown)');
+  run('SlashCmdList.TEAMBUILDER("on"); wait(1); assert(TeamBuilderStatus.shown)');
+  run('fire("PLAYER_ENTERING_WORLD"); assert(not TeamBuilderStatus.shown)');
+});
+
+test('icon settings preview, resize and move the icon, then restore saved options', () => {
+  const { run } = game();
+  run(`
+    fire("PLAYER_ENTERING_WORLD"); wait(4)
+    SlashCmdList.TEAMBUILDER("settings")
+    assert(OPEN_SETTINGS == "Team Builder")
+    local icon, preview, slider, unlock = TeamBuilderStatus, TeamBuilderIconPreview, TeamBuilderIconSize, TeamBuilderUnlockIcon
+    assert(not icon.shown and icon.mouseEnabled and unlock:GetChecked())
+    assert(icon.w == 41 and icon.h == 41 and slider.value == 41)
+    preview.scripts.OnClick(preview)
+    wait(1)
+    assert(icon.shown)
+    slider:SetValue(64)
+    assert(icon.w == 64 and icon.h == 64 and TeamBuilderDB.iconSize == 64)
+    unlock:SetChecked(true)
+    unlock.scripts.OnClick(unlock)
+    assert(icon.mouseEnabled)
+    icon.scripts.OnDragStart(icon)
+    assert(icon.moving)
+    icon:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -50, 80)
+    icon.scripts.OnDragStop(icon)
+    local pos = TeamBuilderDB.iconPosition
+    assert(not icon.moving and pos.point == "BOTTOMRIGHT" and pos.relativePoint == "BOTTOMRIGHT")
+    assert(pos.x == -50 and pos.y == 80)
+    unlock:SetChecked(false)
+    unlock.scripts.OnClick(unlock)
+    assert(not icon.mouseEnabled and TeamBuilderDB.iconUnlocked == false)
+    preview.scripts.OnClick(preview)
+    assert(not icon.shown)
+  `);
+  const restored = game(`TeamBuilderDB = {
+    iconSize = 64, iconUnlocked = false,
+    iconPosition = { point = "BOTTOMRIGHT", relativePoint = "BOTTOMRIGHT", x = -50, y = 80 }
+  }`);
+  restored.run(`
+    local icon = TeamBuilderStatus
+    assert(icon.w == 64 and icon.h == 64 and TeamBuilderIconSize.value == 64)
+    assert(icon.point == "BOTTOMRIGHT" and icon.x == -50 and icon.y == 80)
+    assert(not icon.mouseEnabled and not icon.shown and not TeamBuilderUnlockIcon:GetChecked())
+  `);
 });
 
 test('the refresh button in WoW and /tb refresh send the same list again, once', () => {

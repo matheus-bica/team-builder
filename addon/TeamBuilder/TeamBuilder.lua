@@ -197,6 +197,103 @@ end
 local seq, lastShot, repeatAt, lastBody = 0, -100, nil, nil -- lastBody: what the app already has
 local ready, shooting, wanted, wasListed, greeted = false, false, false, false, false
 
+local DEFAULT_ICON_SIZE, MIN_ICON_SIZE, MAX_ICON_SIZE = 41, 16, 96
+local preview, dragging, settingsCategory
+local status = CreateFrame("Frame", "TeamBuilderStatus", UIParent)
+status:SetMovable(true)
+status:SetClampedToScreen(true)
+status:EnableMouse(false)
+status:RegisterForDrag("LeftButton")
+local statusIcon = status:CreateTexture(nil, "ARTWORK")
+statusIcon:SetAllPoints()
+statusIcon:SetTexture("Interface\\AddOns\\TeamBuilder\\icon")
+status:Hide()
+
+local function stopDragging()
+    if not dragging then return end
+    dragging = false
+    status:StopMovingOrSizing()
+    status:SetUserPlaced(false)
+    local point, _, relativePoint, x, y = status:GetPoint()
+    TeamBuilderDB.iconPosition = { point = point, relativePoint = relativePoint, x = x, y = y }
+end
+status:SetScript("OnDragStart", function()
+    status:StartMoving()
+    dragging = true
+end)
+status:SetScript("OnDragStop", stopDragging)
+status:SetScript("OnHide", stopDragging)
+
+local function refreshStatus()
+    local listed = ready and not TeamBuilderDB.off and C_LFGList.HasActiveEntryInfo()
+    status:SetShown(ready and (preview or listed == true))
+    return listed
+end
+
+local function setupStatusSettings()
+    local saved = TeamBuilderDB
+    local pos = saved.iconPosition or { point = "TOP", relativePoint = "TOP", x = 0, y = -70 }
+    status:SetPoint(pos.point, UIParent, pos.relativePoint, pos.x, pos.y)
+    local size = saved.iconSize or DEFAULT_ICON_SIZE
+    status:SetSize(size, size)
+    local unlocked = saved.iconUnlocked ~= false
+    status:EnableMouse(unlocked)
+
+    local panel = CreateFrame("Frame")
+    local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, -16)
+    title:SetText("Team Builder")
+
+    local unlock = CreateFrame("CheckButton", "TeamBuilderUnlockIcon", panel, "UICheckButtonTemplate")
+    unlock:SetPoint("TOPLEFT", title, "BOTTOMLEFT", -4, -14)
+    unlock:SetChecked(unlocked)
+    local unlockLabel = unlock:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    unlockLabel:SetPoint("LEFT", unlock, "RIGHT", 4, 0)
+    unlockLabel:SetText("Unlock icon position (drag with the left mouse button)")
+    unlock:SetScript("OnClick", function(self)
+        stopDragging()
+        saved.iconUnlocked = not not self:GetChecked()
+        status:EnableMouse(saved.iconUnlocked)
+    end)
+
+    local slider = CreateFrame("Slider", "TeamBuilderIconSize", panel)
+    slider:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -76)
+    slider:SetSize(220, 18)
+    slider:SetOrientation("HORIZONTAL")
+    slider:SetMinMaxValues(MIN_ICON_SIZE, MAX_ICON_SIZE)
+    slider:SetValueStep(1)
+    slider:SetObeyStepOnDrag(true)
+    slider:EnableMouse(true)
+    local track = slider:CreateTexture(nil, "BACKGROUND")
+    track:SetPoint("LEFT", slider, "LEFT", 0, 0)
+    track:SetPoint("RIGHT", slider, "RIGHT", 0, 0)
+    track:SetHeight(4)
+    track:SetColorTexture(0.45, 0.45, 0.45, 1)
+    slider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+    local sizeLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    sizeLabel:SetPoint("BOTTOMLEFT", slider, "TOPLEFT", 0, 5)
+    sizeLabel:SetFormattedText("Icon size: %d", size)
+    slider:SetValue(size)
+    slider:SetScript("OnValueChanged", function(_, value)
+        saved.iconSize = value
+        status:SetSize(value, value)
+        sizeLabel:SetFormattedText("Icon size: %d", value)
+    end)
+
+    local previewButton = CreateFrame("Button", "TeamBuilderIconPreview", panel, "UIPanelButtonTemplate")
+    previewButton:SetPoint("TOPLEFT", slider, "BOTTOMLEFT", 0, -16)
+    previewButton:SetSize(120, 24)
+    previewButton:SetText("Show preview")
+    previewButton:SetScript("OnClick", function(self)
+        preview = not preview
+        self:SetText(preview and "Hide preview" or "Show preview")
+        refreshStatus()
+    end)
+
+    settingsCategory = Settings.RegisterCanvasLayoutCategory(panel, "Team Builder")
+    Settings.RegisterAddOnCategory(settingsCategory)
+end
+
 local function usesLog() return C_Log and C_Log.LogMessage and not TeamBuilderDB.pictures end
 
 local function writeLog(text)
@@ -242,8 +339,8 @@ end
 
 local function tick()
     local now = GetTime()
+    local listed = refreshStatus()
     if not ready or shooting or TeamBuilderDB.off or now - lastShot < (usesLog() and LOG_GAP or MIN_GAP) then return end
-    local listed = C_LFGList.HasActiveEntryInfo()
     if listed then
         if not wasListed then memory = {} end
         local due = now - lastShot >= HEARTBEAT -- also when nothing changed, so the app knows the list is still right
@@ -304,10 +401,14 @@ for _, e in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "LFG_LIST_APPLICAN
 end
 events:SetScript("OnEvent", function(_, event, arg)
     if event == "ADDON_LOADED" then
-        if arg == "TeamBuilder" then TeamBuilderDB = TeamBuilderDB or {} end
+        if arg == "TeamBuilder" then
+            TeamBuilderDB = TeamBuilderDB or {}
+            setupStatusSettings()
+        end
         hookRefresh() -- WoW may load that window later than this addon
     elseif event == "PLAYER_ENTERING_WORLD" then
         ready = false
+        status:Hide()
         hookRefresh()
         C_Timer.After(3, function() ready, wanted, lastBody = true, true, nil end) -- screenshots taken while loading get lost
     elseif event == "SCREENSHOT_SUCCEEDED" or event == "SCREENSHOT_FAILED" then
@@ -344,11 +445,14 @@ SlashCmdList.TEAMBUILDER = function(arg)
         say(TeamBuilderDB.pictures and "sending with screenshots. Type /tb pictures again to go back." or "sending without screenshots.")
     elseif arg == "off" or arg == "on" then
         TeamBuilderDB.off = arg == "off" or nil
+        refreshStatus()
         wasListed = false
         say(arg == "off" and "off. Nothing is sent until /tb on." or "on.")
+    elseif arg == "settings" then
+        Settings.OpenToCategory(settingsCategory:GetID())
     else
         local players, total, hidden = collect()
-        say(("%s, %d applied, %d readable, %d hidden by WoW. Listed for: %s. Also: /tb refresh, /tb test, /tb pictures, /tb on, /tb off"):format(
+        say(("%s, %d applied, %d readable, %d hidden by WoW. Listed for: %s. Also: /tb settings, /tb refresh, /tb test, /tb pictures, /tb on, /tb off"):format(
             TeamBuilderDB.off and "OFF" or C_LFGList.HasActiveEntryInfo() and "listed" or "not listed",
             total, #players, hidden, (listedActivity()) ~= "" and (listedActivity()) or "unknown"))
         if #players > 0 then showCopyBox(players) end

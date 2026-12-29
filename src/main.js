@@ -250,7 +250,7 @@ function view() {
     hotkey: process.platform === 'darwin' ? '⌘⇧L' : 'Ctrl+Shift+L',
     update: update && { version: update.version, download: !update.files }, updateNote, addon, justUpdated, news: panel === 'update' || panel === 'versions' ? news : null, version,
     textSize: { chosen: chosenSize(), now: win.webContents.getZoomFactor(), sizes: sizes() },
-    settings: { built: BUILT, wowDir: wowDir(), hasKey: Boolean(settings.wclSecret), raids: RAIDS, wclId: settings.wclId ?? '', weights: weights(), raidWeights: raidWeights(), used: lookup.used(), logsBack: lookup.logsBack() },
+    settings: { built: BUILT, wowDir: wowDir(), hasKey: Boolean(settings.wclSecret), raids: RAIDS, wclId: settings.wclId ?? '', weights: weights(), raidWeights: raidWeights(), used: lookup.used(), logsBack: lookup.logsBack(), normalWindow: normalWindow() },
     // People who applied together are accepted together, so one match keeps the whole group.
     players: ranked(list.map((p) => ({ ...p, passes: passed.has(p.group) }))),
     left: ranked(left.map(show)).filter((p) => matches(p, filter)),
@@ -451,6 +451,7 @@ function watch() {
 // One window that floats above the game. It shows the list, until a player or a tab opens on its right side. It keeps its size and place.
 
 const SIZE = { minWidth: textSize.LEAST.width, minHeight: textSize.LEAST.height };
+const normalWindow = () => process.platform === 'win32' && settings.normalWindow === true;
 let mineOnly = false; // mineOnly: the shortcut opened it just for My parses
 
 // Moved and shrunk until it fits on the screen it is on.
@@ -472,7 +473,7 @@ function createWindow() {
   const saved = settings.overlayBounds && { ...settings.overlayBounds, ...settings.wideSize }; // wideSize: from when the list was smaller
   win = new BrowserWindow({
     ...SIZE, ...textSize.firstWindow(screen.getPrimaryDisplay().workArea), ...(saved && fit({ ...saved, width: Math.max(SIZE.minWidth, saved.width), height: Math.max(SIZE.minHeight, saved.height) })),
-    title: 'Team Builder', show: false, frame: false, alwaysOnTop: true, fullscreenable: false, backgroundColor: '#1a1816',
+    title: 'Team Builder', show: false, frame: false, alwaysOnTop: !normalWindow(), fullscreenable: false, backgroundColor: '#1a1816',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
     ...(process.platform === 'darwin' ? { type: 'panel' } : {}), // a panel takes clicks without pulling WoW out of focus
   });
@@ -496,10 +497,16 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'ui', 'app.html'));
 }
 
-const raise = () => { if (!win.isAlwaysOnTop()) win.setAlwaysOnTop(true, 'screen-saver'); };
-function show() {
+const raise = () => { if (!normalWindow() && !win.isAlwaysOnTop()) win.setAlwaysOnTop(true, 'screen-saver'); };
+function show(activate = false) {
   hiddenByUser = false;
-  win.setAlwaysOnTop(true, 'screen-saver');
+  if (normalWindow() && !activate && onScreen()) return;
+  if (normalWindow() && activate) {
+    if (win.isMinimized()) win.restore();
+    win.show();
+    return;
+  }
+  if (!normalWindow()) win.setAlwaysOnTop(true, 'screen-saver');
   win.showInactive();
   if (win.isMinimized()) win.restore();
 }
@@ -530,10 +537,13 @@ let tray = null;
 function createTray() {
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'icon.ico')));
   tray.setToolTip('Team Builder');
-  tray.on('click', toggle);
-  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Team Builder', click() { show(); wanted = true; } }, { label: 'Quit', click: () => app.quit() }]));
+  // Clicking the tray can take focus before Electron delivers the event.
+  tray.on('click', () => { if (onScreen()) handlers.hide(); else openWindow(); });
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Team Builder', click: openWindow }, { label: 'Quit', click: () => app.quit() }]));
 }
 const onScreen = () => win.isVisible() && !win.isMinimized();
+const isInFront = () => onScreen() && (normalWindow() ? win.isFocused() : win.isAlwaysOnTop());
+function openWindow() { show(true); wanted = true; }
 
 function setPanel(next) {
   if (next === panel) return;
@@ -545,14 +555,14 @@ function setPanel(next) {
 }
 
 function toggle() {
-  if (onScreen() && win.isAlwaysOnTop()) handlers.hide();
-  else { show(); wanted = true; }
+  if (isInFront()) handlers.hide();
+  else openWindow();
 }
 function toggleMine() {
-  if (onScreen() && win.isAlwaysOnTop() && panel === 'me') { if (mineOnly) handlers.hide(); else setPanel(null); return; }
+  if (isInFront() && panel === 'me') { if (mineOnly) handlers.hide(); else setPanel(null); return; }
   mineOnly = !onScreen();
   setPanel('me');
-  show();
+  show(true);
 }
 
 // ---- requests from the window
@@ -640,6 +650,13 @@ const handlers = {
     push();
   },
   setKeyRange(from, to) { [from, to] = [from, to].map((n) => Math.round(Number(n)) || null); keyRange = from && to && from > to ? { from: to, to: from } : { from, to }; push(); },
+  setNormalWindow(enabled) {
+    if (process.platform !== 'win32' || typeof enabled !== 'boolean') return;
+    save({ normalWindow: enabled });
+    if (enabled) win.setAlwaysOnTop(false);
+    else raise();
+    push();
+  },
   setKey(level) { keyLevel = Math.max(2, Math.min(40, Math.round(Number(level)) || 2)); push(); },
   clearLeft() { tracker.clearLeft(); push(); },
   paste(text) {
@@ -719,8 +736,8 @@ const handlers = {
 };
 for (const [name, handle] of Object.entries(handlers)) ipcMain.handle(name, (_event, ...args) => handle(...args));
 
-app.on('second-instance', () => show());
-app.on('activate', () => show());
+app.on('second-instance', () => show(true));
+app.on('activate', () => show(true));
 let quitting = false;
 app.on('before-quit', () => { quitting = true; });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); if (ownTimer) saveOwn(); if (answersTimer) saveAnswers(); if (tick) save({ lastActive: Date.now() }); });
@@ -729,7 +746,7 @@ app.whenReady().then(() => {
   createWindow();
   if (process.platform === 'win32') createTray();
   if (!settings.wclSecret && !panel) setPanel('settings'); // the one thing to set up
-  win.once('ready-to-show', () => show());
+  win.once('ready-to-show', () => show(true));
   if (!globalShortcut.register(HOTKEY, toggle)) notice = 'The show and hide shortcut is taken by another app.';
   globalShortcut.register(MY_HOTKEY, toggleMine); // the tab also works when the shortcut is taken
   watch();

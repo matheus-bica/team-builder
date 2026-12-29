@@ -190,7 +190,8 @@ button.load, .dungeons .dungeon button.load { display: inline-block; padding: 4p
 .settings li { margin: 6px 0; }
 .settings label small { display: block; margin-top: 4px; }
 .settings label { display: block; margin: 10px 0; }
-.settings input, .settings textarea { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; }
+.settings input:not([type=checkbox]), .settings textarea { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; }
+.settings input[type=checkbox] { accent-color: var(--gold); }
 .link { padding: 0; text-decoration: underline; text-underline-offset: 3px; }
 .link:hover { background: none; color: var(--gold); }
 .action { background: var(--gold); box-shadow: none; color: #1a1816; font-weight: 600; padding: 7px 16px; }

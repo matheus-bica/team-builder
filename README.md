@@ -1,25 +1,88 @@
+<img src="assets/icon.svg" alt="Team Builder icon" width="96" height="96">
+
 # Team Builder
 
-See who applies to your Mythic+ group in World of Warcraft before you accept them: Raider.IO score, best keys, parses and dps or hps in the dungeon you listed, in a small window over the game.
+Team Builder helps you evaluate applicants to your Mythic+ group in World of Warcraft Retail before you invite them. The WoW addon sends the applicant list to an Electron overlay that shows Raider.IO scores, best keys, and, with a Warcraft Logs client, parses and DPS or HPS for the dungeon you listed.
 
-## Install on Windows 11
+## Install a release
 
-1. Download [Team-Builder-Setup.exe](https://github.com/matheus-bica/team-builder/releases/latest/download/Team-Builder-Setup.exe).
-2. Open it. Windows warns because the app is not signed: choose More info, then Run anyway.
-3. Press **Install addon** when the app asks, then restart WoW.
-4. In Settings, follow the steps to add your own free Warcraft Logs key.
+### Windows 11 (64-bit)
 
-Rather not install anything? [Team-Builder-Windows.zip](https://github.com/matheus-bica/team-builder/releases/latest/download/Team-Builder-Windows.zip) is the same app in a folder: unpack all of it and open `Team Builder.exe`.
+- **Installer**. Download and run [Team-Builder-Setup.exe](https://github.com/matheus-bica/team-builder/releases/latest/download/Team-Builder-Setup.exe). If Windows SmartScreen prompts you, choose **More info** and then **Run anyway**.
+- **Portable app**. Download [Team-Builder-Windows.zip](https://github.com/matheus-bica/team-builder/releases/latest/download/Team-Builder-Windows.zip), extract the entire archive, and open `Team Builder.exe`.
 
-## Install on a Mac with an Apple chip
+### macOS (Apple silicon)
 
-1. Download [Team-Builder-Mac.zip](https://github.com/matheus-bica/team-builder/releases/latest/download/Team-Builder-Mac.zip), unpack it and move `Team Builder` to your Applications folder.
-2. Open it. macOS stops it because the app is not from the App Store: open System Settings, Privacy & Security, scroll down and choose Open Anyway.
-3. Follow steps 3 and 4 above.
+1. Download [Team-Builder-Mac.zip](https://github.com/matheus-bica/team-builder/releases/latest/download/Team-Builder-Mac.zip), extract it, and move **Team Builder** to **Applications**.
+2. Open the app. If macOS blocks it, use **System Settings → Privacy & Security → Open Anyway**.
 
-## Updates
+### Connect the addon
 
-The app looks for new versions when it opens, when you list a key and every 15 minutes. It opens an **Update** screen, with the version you have and the new one, for the app and the addon. One button updates both, because they only work well as a pair. Restart WoW afterwards. Your key and characters stay. After the update the screen shows what changed, with a picture of before and after. **Versions** in Settings has the changes of every version, with the ones since your last update marked.
+1. Open Team Builder. If prompted, click **Choose folder** and select your World of Warcraft folder or its `_retail_` subfolder.
+2. Click **Install addon** and restart WoW if it was running. For a manual installation, extract [Team-Builder-Addon.zip](https://github.com/matheus-bica/team-builder/releases/latest/download/Team-Builder-Addon.zip) into `World of Warcraft/_retail_/Interface/AddOns/`. The resulting path should be `Interface/AddOns/TeamBuilder/TeamBuilder.toc` inside `_retail_`.
+3. In **Settings**, follow the steps under **Warcraft Logs key** to create a free client and save its **Client ID** and **Client secret**. Raider.IO scores and runs are available without these credentials.
+4. Keep the app open and list your Mythic+ key in WoW's Group Finder. Use `Ctrl+Shift+L` on Windows or `Cmd+Shift+L` on macOS to show or hide the overlay.
+
+On Windows, Team Builder stays above the game by default. Turn on **Use a normal window** in **Settings** if you prefer to switch between it and other windows. Click the Team Builder icon next to the clock to minimize or restore it.
+
+## Update an installed copy
+
+1. Open Team Builder. The packaged app checks for a new release at startup, when you list a key, and every 15 minutes while it runs. You can also use **Settings → Check for updates**.
+2. Open the **Update** screen and click **Update app** or **Update app and addon**. With the same Electron version, Team Builder applies the update, copies the bundled addon over the installed one, and restarts the app. Your settings, saved Warcraft Logs credentials, and characters are kept.
+3. If the app opens the [latest release page](https://github.com/matheus-bica/team-builder/releases/latest), this update needs a full download. Quit Team Builder. On Windows, run the new installer over the existing installation or extract the new portable ZIP into a fresh folder. On macOS, replace the app in **Applications**. Open the new version and click **Update addon** if prompted. If you maintain the addon manually, extract the new addon ZIP into the same `Interface/AddOns/` folder and overwrite the files in `TeamBuilder`.
+4. Restart WoW if it was running when the addon was updated. The update screen shows what changed. Use **Versions** in Settings to see earlier changes.
+
+## Run locally from source
+
+Use Windows 11 or macOS with Git and Node.js 24 (including npm). WoW Retail is needed to test the live addon connection. The automated tests can run without WoW.
+
+```sh
+git clone https://github.com/matheus-bica/team-builder.git
+cd team-builder
+npm ci
+npm start
+```
+
+If a packaged copy is already running, quit it before starting the development app. Follow [Connect the addon](#connect-the-addon) to select your WoW installation and install the addon. You can also copy `addon/TeamBuilder` from the checkout into `_retail_/Interface/AddOns/`.
+
+In WoW, log in to a character and run `/tb test` to send three sample applicants without listing a real group. It uses `General.log` by default. If you switched to screenshots with `/tb pictures`, it tests that connection instead. Run the automated tests from the repository root with `npm test`.
+
+After editing the Electron app, quit it and run `npm start` again. After editing the addon, copy it into WoW again or use **Update addon** when prompted, then restart WoW.
+
+### Update a source checkout
+
+Quit the running app. From your local checkout of the repository's default branch, run the following commands.
+
+```sh
+git pull --ff-only
+npm ci
+npm start
+```
+
+If the bundled addon changed, click **Update addon** or copy `addon/TeamBuilder` to WoW again, then restart the game.
+
+## Build and publish a release
+
+[RELEASING.md](RELEASING.md) explains how to make a change and publish a new version.
+
+Run the packaging scripts on a Mac. For Apple silicon releases, use an Apple silicon Mac with native Node.js. The Windows build produces x64 artifacts and requires NSIS (`brew install makensis` with Homebrew).
+
+| Command | Output in `dist/` |
+| --- | --- |
+| `npm run build:mac` | `Team Builder.app` for local use |
+| `npm run build:mac -- share` | `Team-Builder-Mac.zip` for distribution |
+| `npm run build:windows` | Windows installer, portable Windows ZIP, and standalone addon ZIP |
+
+To publish, authenticate GitHub CLI with `gh auth login` using an account with write access to the repository. Place the existing private update signing key at `.update-key.pem` in the repository root. The key must match the public key bundled in the app. Keep it out of Git.
+
+1. Choose the next app version and update both `package.json` and `package-lock.json`. For example, run `npm version patch --no-git-tag-version` for a patch release. Commit and push the release changes to the default branch before publishing.
+2. Add a matching entry to `src/news.json` with the release notes. Add `before.png` and `after.png` under `docs/pictures/<version>/`, or set `"pictures": false` in the entry. Run `npm ci` and then `npm run release`. The release script runs the tests, builds the packages, signs `update.json`, publishes a GitHub prerelease, and starts the **Windows check** workflow.
+3. Open **Actions → Windows check** and wait for the run for the new tag to pass. The workflow installs the prerelease on Windows. Its in-app update check uses the release currently marked **Latest**, so verify that the new assets are present before promoting the prerelease.
+4. Promote the prerelease with the following command, replacing `vX.Y.Z` with the new tag. The app discovers the new release once GitHub marks it **Latest**.
+
+   ```sh
+   gh release edit vX.Y.Z --prerelease=false --latest
+   ```
 
 ## How it works
 
@@ -80,12 +143,8 @@ The code is in [TeamBuilder.lua](addon/TeamBuilder/TeamBuilder.lua) (sends), [ga
 
 ### Commands in the game
 
-`/tb` shows the state and lets you copy the names, `/tb refresh` sends the list again, `/tb test` tests the connection, `/tb off` and `/tb on` pause it.
+The status icon appears while the addon monitors a listed group. Use `/tb settings` to preview, resize, move or lock it.
 
-## Development
+`/tb` shows the status and lets you copy names. Use `/tb refresh` to send the list again, `/tb test` to test the connection, `/tb pictures` to switch between the log and screenshots, and `/tb off` or `/tb on` to pause or resume the addon.
 
-`npm install`, then `npm start`, `npm test`, `npm run build:mac` or `npm run build:windows` (both on a Mac).
-
-[RELEASING.md](RELEASING.md) explains how to make a change and publish a new version.
-
-Not affiliated with Blizzard, Raider.IO or Warcraft Logs.
+Team Builder is unaffiliated with Blizzard, Raider.IO, and Warcraft Logs.
