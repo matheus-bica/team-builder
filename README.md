@@ -61,6 +61,8 @@ If the bundled addon changed, click **Update addon** or copy `addon/TeamBuilder`
 
 ## Build and publish a release
 
+[RELEASING.md](RELEASING.md) explains how to make a change and publish a new version.
+
 Run the packaging scripts on a Mac. For Apple silicon releases, use an Apple silicon Mac with native Node.js. The Windows build produces x64 artifacts and requires NSIS (`brew install makensis` with Homebrew).
 
 | Command | Output in `dist/` |
@@ -95,6 +97,7 @@ To publish, authenticate GitHub CLI with `gh auth login` using an account with w
 - **Each row:** score, best key in your dungeon with the time left, parse, and dps or hps. `+`, `++` and `+++` show how many levels the key went up.
 - **Marks:** friends, guild members, people who applied together, and players the game marks as leavers.
 - **Filters:** show only some roles, classes or specs.
+- **No longer applying:** people who left or were declined stay below the list for 15 seconds, with the reason. **Clear** removes them right away.
 - **Slim:** shorter rows, to see more people at once.
 - **Click an applicant** for all dungeons, their latest runs and links to their logs.
 

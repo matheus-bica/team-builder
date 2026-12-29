@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-const calls = ['state', 'hide', 'openPanel', 'select', 'logs', 'refreshMe', 'refreshPlayer', 'setMine', 'setView', 'addCharacter', 'removeCharacter', 'copyName', 'setFilter', 'setWeight', 'setTextSize', 'setKeyRange', 'paste', 'saveKey', 'testKey', 'pickFolder', 'installAddon', 'quit', 'update', 'open'];
+const calls = ['state', 'hide', 'openPanel', 'select', 'logs', 'refreshMe', 'refreshPlayer', 'setMine', 'setView', 'addCharacter', 'removeCharacter', 'copyName', 'setFilter', 'setWeight', 'setTextSize', 'setKeyRange', 'clearLeft', 'paste', 'saveKey', 'testKey', 'pickFolder', 'installAddon', 'quit', 'update', 'open'];
 contextBridge.exposeInMainWorld('api', {
   ...Object.fromEntries(calls.map((name) => [name, (...args) => ipcRenderer.invoke(name, ...args)])),
   mac: process.platform === 'darwin',

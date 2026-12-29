@@ -222,7 +222,8 @@ function viewMine(player, show) {
 }
 
 function view() {
-  const { players, team, left, activity, difficulty, keyLevel: reportedLevel } = tracker.current;
+  const { players, team, activity, difficulty, keyLevel: reportedLevel } = tracker.current;
+  const left = tracker.leftAt(Date.now(), panel === 'player' ? selected : null);
   const raid = listedRaid(), here = listedDungeon();
   const mythicSuffix = /\s*\(Mythic Keystone\)$/i;
   const listedKey = here ?? (!raid && activity && (reportedLevel || difficulty === 8 || mythicSuffix.test(activity))
@@ -654,6 +655,7 @@ const handlers = {
     push();
   },
   setKeyRange(from, to) { [from, to] = [from, to].map((n) => Math.round(Number(n)) || null); keyRange = from && to && from > to ? { from: to, to: from } : { from, to }; push(); },
+  clearLeft() { tracker.clearLeft(); push(); },
   paste(text) {
     const players = parsePaste(String(text));
     notice = players.length ? null : 'No names found. Paste one Name-Realm per line.';
