@@ -19,25 +19,12 @@ $('.list').onkeydown = (e) => { if (e.key === 'Escape' && !picker.hidden) { open
 const slim = (on) => { document.body.classList.toggle('slim', on); $('#slim').setAttribute('aria-pressed', on); };
 slim(localStorage.slim === '1');
 $('#slim').onclick = () => { localStorage.slim = localStorage.slim === '1' ? '' : '1'; slim(localStorage.slim === '1'); };
-const listedIcon = $('.listed-icon');
-listedIcon.onerror = () => { listedIcon.hidden = true; };
+// Without a known key level, start from the best key anyone did here.
+const step = (by) => api.setKey(lastState.target ? lastState.target + by : Math.max(10, ...lastState.players.map((p) => p.bestHere?.level ?? 0)));
+$('#lower').onclick = () => step(-1);
+$('#higher').onclick = () => step(1);
 
-function showListedKey({ listedKey, listedLevel, dungeons }) {
-  $('.listed-key').hidden = !listedKey;
-  const title = $('#listed-dungeon'), name = listedKey ?? '';
-  if (title.textContent !== name) title.textContent = name;
-  const icon = dungeons.find((d) => d.name === listedKey)?.icon ?? null;
-  if (listedIcon.getAttribute('src') !== icon) {
-    if (icon) listedIcon.src = icon;
-    else listedIcon.removeAttribute('src');
-    listedIcon.hidden = !icon;
-  }
-  const level = $('#target'), value = listedLevel ? `+${listedLevel}` : '';
-  level.hidden = !value;
-  if (level.textContent !== value) level.textContent = value;
-}
-
-function showFilters({ filter, players }) {
+function showFilters({ filter, target, keyKnown, dungeon, players }) {
   for (const b of document.querySelectorAll('[data-role]')) b.lastChild.textContent = players.filter((p) => p.role === b.dataset.role).length;
   // Only what applied can be chosen, and what is already chosen.
   const there = new Set([...players.flatMap((p) => [p.class, `${p.class} ${specOf(p)}`]), ...filter.classes.flatMap((c) => [c, c.split(' ')[0]])]);
@@ -50,4 +37,7 @@ function showFilters({ filter, players }) {
   classes.textContent = names.length > 2 ? `${names.length} classes or specs` : names.join(', ') || 'Class or spec';
   classes.title = names.join(', ') || 'Show only some classes or specs, from those who applied';
   classes.setAttribute('aria-pressed', names.length > 0);
+  $('#yourkey').hidden = !dungeon || keyKnown; // your own key is in the title
+  $('#target').textContent = target ? `Key +${target}` : 'Set key';
+  $('#yourkey').title = 'WoW did not tell the level, for example because it is someone else’s key. Set it here to compare applicants with it';
 }

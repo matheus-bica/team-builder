@@ -1,7 +1,48 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect x="100" y="100" width="824" height="824" rx="122" fill="#0b1537"/>
-  <g transform="translate(100 100) scale(.736) translate(-66 -76)">
-    <path fill="#ffbd10" d="M627 247C723 334 836 360 955 360v116c0 243-120 407-329 542C418 883 298 719 298 476V360c119 0 232-26 329-113Z"/>
-    <path fill="#0b1537" d="M370 441h163l-30 42 39 155 85-180 84 180 40-155-29-42h162l-42 47-74 267-63 79-78-189-78 189-64-79-73-267Z"/>
+  <!-- Crossed swords behind a shield in the three role colours: tank, DPS and healer around one keystone. -->
+  <defs>
+    <radialGradient id="night" cx="50%" cy="42%" r="70%"><stop offset="0" stop-color="#3b4d86"/><stop offset=".5" stop-color="#1a2348"/><stop offset="1" stop-color="#090c1c"/></radialGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ffd977" stop-opacity=".6"/><stop offset=".55" stop-color="#ffb93d" stop-opacity=".2"/><stop offset="1" stop-color="#ffb93d" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".35" stop-color="#e9b949"/><stop offset=".7" stop-color="#a56f1c"/><stop offset="1" stop-color="#f3cf6e"/></linearGradient>
+    <linearGradient id="steel" x1="0" x2="1"><stop offset="0" stop-color="#f6faff"/><stop offset=".49" stop-color="#c3cfe2"/><stop offset=".51" stop-color="#7a89a8"/><stop offset="1" stop-color="#a9b7cf"/></linearGradient>
+    <linearGradient id="tank" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fb0ff"/><stop offset="1" stop-color="#174a9c"/></linearGradient>
+    <linearGradient id="dps" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7d5c"/><stop offset="1" stop-color="#9c1f22"/></linearGradient>
+    <linearGradient id="heal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fd77a"/><stop offset="1" stop-color="#13693d"/></linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="gem" cx="38%" cy="28%" r="80%"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#ffe59a"/><stop offset="1" stop-color="#e08a1c"/></radialGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity=".6"/></filter>
+    <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
+    <path id="shield" d="M512 258 C580 304 660 322 742 322 C748 520 700 690 512 792 C324 690 276 520 282 322 C364 322 444 304 512 258Z"/>
+    <clipPath id="face"><use href="#shield"/></clipPath>
+    <g id="sword">
+      <path d="M480 640 V206 L512 142 L544 206 V640Z" fill="url(#steel)" stroke="#2b3550" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M416 636 Q512 610 608 636 L616 676 Q512 654 408 676Z" fill="url(#gold)" stroke="#5a3a0c" stroke-width="7" stroke-linejoin="round"/>
+      <rect x="494" y="668" width="36" height="116" rx="10" fill="#6b3524" stroke="#2f140c" stroke-width="7"/>
+      <circle cx="512" cy="806" r="32" fill="url(#gold)" stroke="#5a3a0c" stroke-width="7"/>
+    </g>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#night)"/>
+    <circle cx="512" cy="512" r="430" fill="url(#glow)"/>
+    <g fill="none" stroke="#e9b949"><circle cx="512" cy="512" r="362" stroke-width="5" opacity=".55"/><circle cx="512" cy="512" r="336" stroke-width="18" stroke-dasharray="4 40" opacity=".5"/></g>
+    <g filter="url(#shadow)"><use href="#sword" transform="rotate(45 512 512) translate(512 512) scale(1.08) translate(-512 -492)"/><use href="#sword" transform="rotate(-45 512 512) translate(512 512) scale(1.08) translate(-512 -492)"/></g>
+  </g>
+  <rect x="106" y="106" width="812" height="812" rx="180" fill="none" stroke="url(#gold)" stroke-width="12"/>
+  <g transform="translate(512 520) scale(.8) translate(-512 -520)">
+  <g filter="url(#shadow)"><use href="#shield" fill="url(#gold)" stroke="url(#gold)" stroke-width="58" stroke-linejoin="round"/></g>
+  <use href="#shield" fill="none" stroke="#4a2f0a" stroke-width="14" stroke-linejoin="round"/>
+  <g clip-path="url(#face)">
+    <path d="M512 500 V200 H200 V680Z" fill="url(#tank)"/><path d="M512 500 V200 H824 V680Z" fill="url(#dps)"/><path d="M512 500 L200 680 V850 H824 V680Z" fill="url(#heal)"/>
+    <rect x="260" y="240" width="504" height="560" fill="url(#shine)"/>
+    <path d="M512 500 V200 M512 500 L200 680 M512 500 L824 680" stroke="#4a2f0a" stroke-width="26"/><path d="M512 500 V200 M512 500 L200 680 M512 500 L824 680" stroke="url(#gold)" stroke-width="14"/>
+  </g>
+  <g fill="#fff" opacity=".95">
+    <path transform="translate(324 366) scale(7)" d="M8 1 14 3v5c0 4-3 6-6 7-3-1-6-3-6-7V3z"/>
+    <path transform="translate(588 366) scale(7)" d="M14 1 13 6 7 12 9 14 7.500 15 5 13 2.500 15.500.500 13.500 3 11 1 8.500 2 7 4 9 10 3z"/>
+    <path transform="translate(452 616) scale(7.500)" d="M6 2h4v4h4v4h-4v4H6v-4H2V6h4z"/>
+  </g>
+  <path d="M512 424 L578 462 V538 L512 576 L446 538 V462Z" fill="url(#gem)" stroke="#4a2f0a" stroke-width="22" stroke-linejoin="round"/>
+  <path d="M512 424 L578 462 V538 L512 576 L446 538 V462Z" fill="url(#gem)" stroke="url(#gold)" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M512 424 V500 M446 538 L512 500 L578 538" stroke="#b36a12" stroke-width="5" fill="none" opacity=".7"/>
   </g>
 </svg>

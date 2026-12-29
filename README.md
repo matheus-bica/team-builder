@@ -23,6 +23,8 @@ Team Builder helps you evaluate applicants to your Mythic+ group in World of War
 3. In **Settings**, follow the steps under **Warcraft Logs key** to create a free client and save its **Client ID** and **Client secret**. Raider.IO scores and runs are available without these credentials.
 4. Keep the app open and list your Mythic+ key in WoW's Group Finder. Use `Ctrl+Shift+L` on Windows or `Cmd+Shift+L` on macOS to show or hide the overlay.
 
+On Windows, Team Builder stays above the game by default. Turn on **Use a normal window** in **Settings** if you prefer to switch between it and other windows. Click the Team Builder icon next to the clock to minimize or restore it.
+
 ## Update an installed copy
 
 1. Open Team Builder. The packaged app checks for a new release at startup, when you list a key, and every 15 minutes while it runs. You can also use **Settings → Check for updates**.
@@ -43,7 +45,7 @@ npm start
 
 If a packaged copy is already running, quit it before starting the development app. Follow [Connect the addon](#connect-the-addon) to select your WoW installation and install the addon. You can also copy `addon/TeamBuilder` from the checkout into `_retail_/Interface/AddOns/`.
 
-In WoW, log in to a character and run `/tb test` to send three sample applicants to the app. This checks the screenshot connection without listing a real group. Run the automated tests from the repository root with `npm test`.
+In WoW, log in to a character and run `/tb test` to send three sample applicants without listing a real group. It uses `General.log` by default. If you switched to screenshots with `/tb pictures`, it tests that connection instead. Run the automated tests from the repository root with `npm test`.
 
 After editing the Electron app, quit it and run `npm start` again. After editing the addon, copy it into WoW again or use **Update addon** when prompted, then restart WoW.
 
@@ -91,7 +93,7 @@ To publish, authenticate GitHub CLI with `gh auth login` using an account with w
 
 ### The list
 
-- **Listed key.** The list header shows the dungeon and the level reported by WoW. Applicants are compared with that level when it is available.
+- **Title:** the dungeon you listed and the level of your key, which the app reads from the game. Applicants are compared with that level. For someone else's key WoW does not always tell the level, and then you can set it with `−` and `+`.
 - **Order:** roles your group still needs come first, then the best parse on a key close to yours. You can change what counts in Settings.
 - **Text size:** stretch the window and everything grows along, for example on a 4K or 8K screen. Choose the size it starts from, up to 400%, at the top of Settings or with Ctrl (Mac: ⌘) and + or −. With 0 it is automatic again. Sizes that do not fit on your screen are not offered.
 - **Each row:** score, best key in your dungeon with the time left, parse, and dps or hps. `+`, `++` and `+++` show how many levels the key went up.

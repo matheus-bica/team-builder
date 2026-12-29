@@ -17,6 +17,8 @@ $('#textsize').append(...[['Automatic', 'auto'], ...[1, 1.25, 1.5, 1.75, 2, 2.5,
 $('#resetweights').onclick = () => api.setWeight();
 $('#install').onclick = async () => { $('#installed').textContent = await api.installAddon(); };
 $('#findupdate').onclick = () => (lastState.update ? api.openPanel('update') : api.update());
+$('#windowmode').hidden = !api.windows;
+$('#normalwindow').onchange = (event) => api.setNormalWindow(event.target.checked);
 $('#quit').onclick = () => api.quit();
 $('#pick').onclick = async () => { $('#installed').textContent = await api.pickFolder(); };
 $('#paste').onclick = () => api.paste($('#names').value);
@@ -24,6 +26,7 @@ $('#savekey').onclick = async () => { if (await api.saveKey($('#wclid').value, $
 $('#testkey').onclick = () => api.testKey();
 
 function showSettings(state) {
+  $('#normalwindow').checked = state.settings.normalWindow;
   for (const b of document.querySelectorAll('[data-part]')) b.setAttribute('aria-pressed', state.settings[b.dataset.kind][b.dataset.part] === Number(b.dataset.value));
   const { chosen, now, sizes } = state.textSize;
   for (const b of document.querySelectorAll('[data-size]')) {
@@ -123,7 +126,6 @@ start((state) => keepFocus(() => {
   $('#update').textContent = `⚠ New ${news} version`;
   $('#hide').title = `Show or hide with ${state.hotkey}`;
   showStatus(state);
-  showListedKey(state);
   showFilters(state);
   showRows(state);
   if (!started && !state.settings.hasKey) $('.settings').prepend($('#keypart')); // the first thing to do on a new computer

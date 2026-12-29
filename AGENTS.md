@@ -69,7 +69,7 @@ Do not undo these in a pull request about something else. If one should change, 
 - Only applicants are looked up, not your own team, because each lookup costs a point.
 
 **The window**
-- It floats above the game and keeps its size and place. On Windows, Hide minimizes it to the taskbar.
+- It floats above the game by default and keeps its size and place. On Windows, Settings offers a normal window and Hide minimizes it to the taskbar.
 - A chosen text size is the start, and stretching the window changes it from there. Smallest window: 1030 × 480.
 - Our own icon, with tank, DPS and healer. No Blizzard logo or art.
 

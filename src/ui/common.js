@@ -188,17 +188,16 @@ function row(player, state) {
     withYou(player) ? el('span', { class: 'with' }, withYou(player)) : null);
 }
 
-// The raid title stays in the window bar. The Mythic+ title has its own section in the list.
-function showStatus({ status, raid, players, left }) {
-  const node = document.querySelector('.status'), waiting = !players.length && !left.length;
-  const title = raid ? `${raid.name}, ${raid.difficulty.name}` : null;
-  const text = waiting ? 'Team Builder' : status.text;
-  const level = waiting ? 'ok' : status.level, now = JSON.stringify([title, text, level]);
+// What you listed is the title: the dungeon with the level of your key, or the raid. Without a listing only the status.
+function showStatus({ status, raid, dungeon, dungeons, keyKnown, target, players, left }) {
+  const node = document.querySelector('.status'), waiting = !players.length && !left.length; // the list itself says it then
+  const title = raid ? `${raid.name}, ${raid.difficulty.name}` : dungeon, level = keyKnown ? `+${target}` : '', image = dungeon && dungeons.find((d) => d.name === dungeon)?.icon;
+  const more = [keyKnown && 'Your key', !waiting && status.text].filter(Boolean).join(', '), now = JSON.stringify([title, level, image, more, status.level, waiting]);
   if (node.dataset.now === now) return; // or a screen reader says it again
   node.dataset.now = now;
-  node.dataset.level = level;
-  if (title) node.replaceChildren(el('span', {}, el('b', {}, title), waiting ? null : el('small', {}, text)));
-  else node.textContent = text;
+  node.dataset.level = waiting ? 'ok' : status.level;
+  if (title) node.replaceChildren(...[image ? picture(image) : null, el('span', {}, el('b', {}, title, level ? el('span', { class: 'num' }, ` ${level}`) : null), more ? el('small', {}, more) : null)].filter(Boolean));
+  else node.textContent = waiting ? 'Team Builder' : status.text;
 }
 
 // Nobody to show yet: a party of five that fills up while the app waits. Only its text is replaced, or the animation would start over.

@@ -9,6 +9,7 @@
   <header class="bar">
     <div class="listed">
       <span class="status" role="status"></span>
+      <span id="yourkey"><button id="lower" aria-label="Lower key level">−</button><span id="target" role="status"></span><button id="higher" aria-label="Higher key level">+</button></span>
     </div>
     <span id="trouble" class="quiet"></span>
     <button class="action" id="update" data-panel="update" hidden></button>
@@ -22,11 +23,6 @@
   </header>
   <div class="columns">
     <section class="list" aria-label="Applicants">
-      <section class="listed-key" aria-labelledby="listed-dungeon" hidden>
-        <img class="listed-icon" alt="" hidden>
-        <h2 id="listed-dungeon"></h2>
-        <span class="key-level" id="target" aria-live="polite"></span>
-      </section>
       <div class="filters">
         <span class="group" role="group" aria-label="Show only these roles"><button data-role="TANK">Tank</button><button data-role="HEALER">Healer</button><button data-role="DAMAGER">DPS</button></span>
         <button id="classes" aria-expanded="false" title="Show only some classes or specs, from those who applied">Class or spec</button>
@@ -59,6 +55,11 @@
       <div class="settings updates" data-part-of="update" hidden></div>
       <div class="settings updates versions" data-part-of="versions" hidden></div>
       <div class="settings" data-part-of="settings" hidden>
+        <section id="windowmode" hidden>
+          <h2>Window</h2>
+          <label><input type="checkbox" id="normalwindow" aria-describedby="windowhint"> Use a normal window</label>
+          <p class="quiet" id="windowhint">Other windows can cover Team Builder. New applicants won't bring it to the front while it's open.</p>
+        </section>
         <h2>Text size</h2>
         <p>Choose the size to start from. Then stretch the window and everything grows along.</p>
         <div class="steps" id="textsize" role="group" aria-label="Text size"></div>

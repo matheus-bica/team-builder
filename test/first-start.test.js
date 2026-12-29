@@ -29,7 +29,7 @@ if (process.versions.electron) {
   require('node:os').release = () => '10.0.26100';
   require('../src/watcher').createWatcher = (options) => { onText = options.onText; return () => {}; };
   require('../src/main');
-  const list = () => onText('LISTED\t1\t1\t0\t1\tMurder Row (Mythic Keystone)\t0\t1\t17\n1\tBob-Stormrage\tMAGE\tDAMAGER\t330\t3000\tFrost');
+  const list = () => onText('LISTED\t1\t1\t0\t1\tMurder Row (Mythic Keystone)\t0\t1\t0\n1\tBob-Stormrage\tMAGE\tDAMAGER\t330\t3000\tFrost');
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   app.whenReady().then(async () => {
     const [win] = BrowserWindow.getAllWindows(), js = (code) => win.webContents.executeJavaScript(code), until = async (code) => { for (let i = 0; i < 50 && !await js(code); i++) await wait(100); };
@@ -48,16 +48,6 @@ if (process.versions.electron) {
     const tested = [];
     for (const good of [false, true]) { keyWorks = good; await js('document.querySelector("#testkey").click()'); await wait(150); tested.push(await js('document.querySelector("#notice").textContent')); }
     if (process.env.TB_SHOT) fs.writeFileSync(`${process.env.TB_SHOT}.key.png`, (await win.webContents.capturePage()).toPNG());
-    onText('LISTED\t1\t0\t0\t1\tMurder Row (Mythic Keystone)\t0\t1\t17');
-    await until('!document.querySelector(".listed-key").hidden');
-    const visibleKey = await js('["#listed-dungeon", "#target"].map((s) => document.querySelector(s).textContent)');
-    visibleKey.push(await js('document.querySelectorAll(".listed-key button").length'));
-    onText('LISTED\t1\t0\t0\t1\tMurder Row (Mythic Keystone)\t0\t1\t18');
-    await until('document.querySelector("#target").textContent === "+18"');
-    visibleKey.push(await js('document.querySelector("#target").textContent'));
-    onText('LISTED\t1\t0\t0\t1\tMurder Row (Mythic Keystone)\t0\t1\t0');
-    await until('document.querySelector("#target").hidden');
-    visibleKey.push(await js('!document.querySelector(".listed-key").hidden && document.querySelector("#target").hidden'));
     list();
     await wait(800);
     await js('api.select("bob-stormrage")');
@@ -71,13 +61,17 @@ if (process.versions.electron) {
     onText('CLOSED\t2\t0\t0\t1\t');
     const closed = place;
     list();
+    // The level of your own key comes from WoW. Only without it there is something to set.
+    const key = async () => { await wait(300); return js('[document.querySelector(".status b").textContent, document.querySelector("#yourkey").hidden ? "nothing to set" : document.querySelector("#target").textContent].join()'); }, keys = [await key()];
+    await js('document.querySelector("#higher").click()'); keys.push(await key());
+    onText('LISTED\t3\t1\t0\t1\tMurder Row (Mythic Keystone)\t0\t1\t16\n1\tBob-Stormrage\tMAGE\tDAMAGER\t330\t3000\tFrost'); keys.push(await key());
     // The text size: chosen, refused when it does not exist, and with the window again.
     const size = async (value) => { await js(`api.setTextSize(${JSON.stringify(value)})`); await wait(300); return js('api.state().then((s) => [s.textSize.chosen, s.textSize.now, innerWidth >= 1029].join())'); }, sizes = [];
     win.setSize(1100, 780);
     for (const value of [1.25, 7]) sizes.push(await size(value));
     win.setSize(1546, 936); await wait(300); sizes.push(await js('api.state().then((s) => [s.textSize.chosen, s.textSize.now].join())'));
     win.setSize(1100, 780); await wait(300); sizes.push(await size('auto'));
-    console.log(`RESULT ${JSON.stringify({ sizes, visibleKey, steps, copied, saved, tested, before, asked, loadAll, load, closed, again: place })}`);
+    console.log(`RESULT ${JSON.stringify({ sizes, keys, steps, copied, saved, tested, before, asked, loadAll, load, closed, again: place })}`);
     app.exit();
   }).catch((e) => { console.log(e); app.exit(1); });
 } else {
@@ -90,7 +84,7 @@ if (process.versions.electron) {
       assert.deepEqual(JSON.parse(/RESULT (.*)/.exec(out)?.[1] ?? JSON.stringify(out)), {
         steps: ['Where is WoW installed?,Choose folder', 'Where is WoW installed?,Choose folder', 'Add the addon to WoW,Install addon', 'Addon installed,', 'Update the addon,Update addon'], copied: true, saved: [false, false, true],
         tested: ['The test failed. Warcraft Logs rejected the API key. Paste the client ID and the client secret again.', 'The key works. 3% of this hour’s allowance used.'],
-        visibleKey: ['Murder Row', '+17', 0, '+18', true], before: 0, asked: 1, loadAll: 'Load all (2 points)', load: 2, closed: 'taskbar', again: 'shown', sizes: ['1.25,1.25,true', '1.25,1.25,true', '1.25,1.5', 'auto,1,true'] });
+        before: 0, asked: 1, loadAll: 'Load all (2 points)', load: 2, closed: 'taskbar', again: 'shown', sizes: ['1.25,1.25,true', '1.25,1.25,true', '1.25,1.5', 'auto,1,true'], keys: ['Murder Row,Set key', 'Murder Row,Key +15', 'Murder Row +16,nothing to set'] });
     } finally { fs.rmSync(data, { recursive: true, force: true }); }
   });
 }

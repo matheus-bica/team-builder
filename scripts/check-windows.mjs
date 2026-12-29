@@ -66,8 +66,12 @@ assert.equal(await js('api.saveKey("id", "a secret")'), true);
 assert.ok(!fs.readFileSync(path.join(data, 'settings.json'), 'utf8').includes('a secret'));
 ok('the key is stored encrypted');
 
+assert.equal(look(), 'button, open, always on top');
+ok('the app opens above other windows by default');
+await js('document.querySelector("#normalwindow").click()');
+await wait(500);
 assert.equal(look(), 'button, open');
-ok('the app opens as a normal window');
+ok('the normal window option turns off always on top');
 await js('document.querySelector("#hide").click()');
 await wait(1500);
 assert.equal(look(), 'button, minimized');
@@ -76,6 +80,10 @@ execFileSync(exe, [`--user-data-dir=${data}`]); // opening it again shows the ru
 await wait(1500);
 assert.equal(look(), 'button, open');
 ok('opening it again brings back a normal window');
+await js('api.openPanel("settings"); document.querySelector("#normalwindow").click()');
+await wait(500);
+assert.equal(look(), 'button, open, always on top');
+ok('switching the option off restores always on top');
 
 // A real mouse, because Windows itself decides whether a click drags the window. The picture is put over the title bar, where Close once did nothing.
 await js('api.openPanel("versions")');

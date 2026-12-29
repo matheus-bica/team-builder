@@ -88,7 +88,7 @@ function forgetOtherRole(key, role) {
 
 let selected = null, jump = null, notice = null;
 const NO_FILTER = { roles: [], classes: [] };
-let filter = NO_FILTER;
+let filter = NO_FILTER, keyLevel = null; // keyLevel: set by hand, only for when WoW does not tell it
 let win, tick, hiddenByUser = false, wanted = false; // wanted: opened by hand, so it stays when the listing closes
 const justUpdated = settings.addonNews !== undefined || Boolean(settings.version && settings.version !== version); // by its own update, or by a full download
 let panel = justUpdated ? 'update' : null; // what is open to the right of the list: 'player', 'me', 'settings', 'update', 'versions' or nothing
@@ -222,12 +222,7 @@ function viewMine(player, show) {
 }
 
 function view() {
-  const { players, team, activity, difficulty, keyLevel: reportedLevel } = tracker.current;
-  const left = tracker.leftAt(Date.now(), panel === 'player' ? selected : null);
-  const raid = listedRaid(), here = listedDungeon();
-  const mythicSuffix = /\s*\(Mythic Keystone\)$/i;
-  const listedKey = here ?? (!raid && activity && (reportedLevel || difficulty === 8 || mythicSuffix.test(activity))
-    ? activity.replace(mythicSuffix, '') : null);
+  const { players, team } = tracker.current, left = tracker.leftAt(Date.now(), panel === 'player' ? selected : null), raid = listedRaid(), here = listedDungeon();
   const limit = here ? [...results.values()].flatMap((f) => f.rio?.data?.best ?? []).find((r) => sameDungeon(r.dungeon, here))?.limit ?? null : null; // the same for everyone
   const show = (p) => {
     const found = results.get(p.key) ?? {}, rio = found.rio?.data;
@@ -242,8 +237,7 @@ function view() {
       history: shown, record, together: togetherWith(p.key),
     };
   };
-  const listedLevel = listedKey ? reportedLevel ?? null : null;
-  const target = here ? listedLevel : null;
+  const detected = tracker.current.keyLevel, target = here ? detected ?? keyLevel ?? null : null; // a listing cannot change its level, so what WoW says goes first
   const list = players.map(show), passed = new Set(list.filter((p) => matches(p, filter)).map((p) => p.group));
   const open = raid ? null : openRoles(team.length ? team : [tracker.current.me ?? {}]);
   const ranked = (all) => { const ranks = rank(all, { here, target, raid, weights: raid ? raidWeights() : weights() }); return all.map((p) => ({ ...p, rank: ranks.get(p.key) })); };
@@ -252,11 +246,11 @@ function view() {
   return {
     me: my ? viewMine(my, (p) => ({ ...ranked([show(p)])[0] })) : null,
     characters: (settings.characters ?? []).map((c) => ({ key: c.key, name: c.name, realm: c.realm, class: c.class, current: c.key === settings.me })),
-    target, listedKey, listedLevel, filter, status: status(addon), panel, open, region: tracker.current.region ?? settings.region ?? 'us', dungeon: here, dungeons, raid, selected, jump, notice,
+    target, keyKnown: Boolean(detected), filter, status: status(addon), panel, open, region: tracker.current.region ?? settings.region ?? 'us', dungeon: here, dungeons, raid, selected, jump, notice,
     hotkey: process.platform === 'darwin' ? '⌘⇧L' : 'Ctrl+Shift+L',
     update: update && { version: update.version, download: !update.files }, updateNote, addon, justUpdated, news: panel === 'update' || panel === 'versions' ? news : null, version,
     textSize: { chosen: chosenSize(), now: win.webContents.getZoomFactor(), sizes: sizes() },
-    settings: { built: BUILT, wowDir: wowDir(), hasKey: Boolean(settings.wclSecret), raids: RAIDS, wclId: settings.wclId ?? '', weights: weights(), raidWeights: raidWeights(), used: lookup.used(), logsBack: lookup.logsBack() },
+    settings: { built: BUILT, wowDir: wowDir(), hasKey: Boolean(settings.wclSecret), raids: RAIDS, wclId: settings.wclId ?? '', weights: weights(), raidWeights: raidWeights(), used: lookup.used(), logsBack: lookup.logsBack(), normalWindow: normalWindow() },
     // People who applied together are accepted together, so one match keeps the whole group.
     players: ranked(list.map((p) => ({ ...p, passes: passed.has(p.group) }))),
     left: ranked(left.map(show)).filter((p) => matches(p, filter)),
@@ -428,6 +422,7 @@ function onText(text) {
   if (message.kind === 'CLOSED') {
     hiddenByUser = false;
     filter = NO_FILTER; // a forgotten filter must not hide people in the next group
+    keyLevel = null;
     // the lookup cache still holds recent answers
     for (const key of results.keys()) if (!key.startsWith('me ')) { results.delete(key); remembered.delete(`history ${key}`); remembered.delete(`with ${key}`); remembered.delete(`history alt ${key}`); views.delete(key); }
     if (panel === 'player' && !current(selected)) setPanel(null);
@@ -453,10 +448,10 @@ function watch() {
 }
 
 // ---- the window
-// One window for the list, with a side panel for player details and tabs.
+// One window that floats above the game. It shows the list, until a player or a tab opens on its right side. It keeps its size and place.
 
 const SIZE = { minWidth: textSize.LEAST.width, minHeight: textSize.LEAST.height };
-const floatingWindow = process.platform !== 'win32';
+const normalWindow = () => process.platform === 'win32' && settings.normalWindow === true;
 let mineOnly = false; // mineOnly: the shortcut opened it just for My parses
 
 // Moved and shrunk until it fits on the screen it is on.
@@ -478,7 +473,7 @@ function createWindow() {
   const saved = settings.overlayBounds && { ...settings.overlayBounds, ...settings.wideSize }; // wideSize: from when the list was smaller
   win = new BrowserWindow({
     ...SIZE, ...textSize.firstWindow(screen.getPrimaryDisplay().workArea), ...(saved && fit({ ...saved, width: Math.max(SIZE.minWidth, saved.width), height: Math.max(SIZE.minHeight, saved.height) })),
-    title: 'Team Builder', show: false, frame: false, alwaysOnTop: floatingWindow, fullscreenable: false, backgroundColor: '#1a1816',
+    title: 'Team Builder', show: false, frame: false, alwaysOnTop: !normalWindow(), fullscreenable: false, backgroundColor: '#1a1816',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
     ...(process.platform === 'darwin' ? { type: 'panel' } : {}), // a panel takes clicks without pulling WoW out of focus
   });
@@ -495,25 +490,23 @@ function createWindow() {
     e.preventDefault();
     handlers.setTextSize(by ? textSize.nextSize(sizes(), win.webContents.getZoomFactor(), by) : 'auto');
   });
-  win.on('focus', () => {
-    hiddenByUser = false;
-    if (floatingWindow && !win.isAlwaysOnTop()) win.setAlwaysOnTop(true, 'screen-saver');
-  });
+  win.on('focus', () => { hiddenByUser = false; raise(); }); // also a click on the taskbar
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); handlers.hide(); } });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.loadFile(path.join(__dirname, 'ui', 'app.html'));
 }
 
+const raise = () => { if (!normalWindow() && !win.isAlwaysOnTop()) win.setAlwaysOnTop(true, 'screen-saver'); };
 function show(activate = false) {
   hiddenByUser = false;
-  if (!floatingWindow && activate) {
+  if (normalWindow() && !activate && onScreen()) return;
+  if (normalWindow() && activate) {
     if (win.isMinimized()) win.restore();
     win.show();
     return;
   }
-  if (floatingWindow) win.setAlwaysOnTop(true, 'screen-saver');
-  else if (onScreen()) return; // applicant updates should leave an open window where it is
+  if (!normalWindow()) win.setAlwaysOnTop(true, 'screen-saver');
   win.showInactive();
   if (win.isMinimized()) win.restore();
 }
@@ -544,11 +537,13 @@ let tray = null;
 function createTray() {
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'icon.ico')));
   tray.setToolTip('Team Builder');
-  tray.on('click', toggle);
-  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Team Builder', click() { show(true); wanted = true; } }, { label: 'Quit', click: () => app.quit() }]));
+  // Clicking the tray can take focus before Electron delivers the event.
+  tray.on('click', () => { if (onScreen()) handlers.hide(); else openWindow(); });
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Team Builder', click: openWindow }, { label: 'Quit', click: () => app.quit() }]));
 }
 const onScreen = () => win.isVisible() && !win.isMinimized();
-const isInFront = () => onScreen() && (floatingWindow ? win.isAlwaysOnTop() : win.isFocused());
+const isInFront = () => onScreen() && (normalWindow() ? win.isFocused() : win.isAlwaysOnTop());
+function openWindow() { show(true); wanted = true; }
 
 function setPanel(next) {
   if (next === panel) return;
@@ -561,7 +556,7 @@ function setPanel(next) {
 
 function toggle() {
   if (isInFront()) handlers.hide();
-  else { show(true); wanted = true; }
+  else openWindow();
 }
 function toggleMine() {
   if (isInFront() && panel === 'me') { if (mineOnly) handlers.hide(); else setPanel(null); return; }
@@ -655,6 +650,14 @@ const handlers = {
     push();
   },
   setKeyRange(from, to) { [from, to] = [from, to].map((n) => Math.round(Number(n)) || null); keyRange = from && to && from > to ? { from: to, to: from } : { from, to }; push(); },
+  setNormalWindow(enabled) {
+    if (process.platform !== 'win32' || typeof enabled !== 'boolean') return;
+    save({ normalWindow: enabled });
+    if (enabled) win.setAlwaysOnTop(false);
+    else raise();
+    push();
+  },
+  setKey(level) { keyLevel = Math.max(2, Math.min(40, Math.round(Number(level)) || 2)); push(); },
   clearLeft() { tracker.clearLeft(); push(); },
   paste(text) {
     const players = parsePaste(String(text));
@@ -726,7 +729,7 @@ const handlers = {
   open(url) {
     const { protocol, hostname } = new URL(url);
     if (protocol === 'https:' && /(^|\.)(raider\.io|raiderio\.com|warcraftlogs\.com)$/.test(hostname)) {
-      if (floatingWindow) win.setAlwaysOnTop(false); // leave the linked page visible until Team Builder is used again
+      win.setAlwaysOnTop(false); // or it would cover the page. The next click on it, or the shortcut, puts it back on top
       shell.openExternal(url);
     }
   },
