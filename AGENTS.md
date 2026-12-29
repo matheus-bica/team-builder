@@ -65,7 +65,7 @@ Do not undo these in a pull request about something else. If one should change, 
 - One list, no separate areas per role: roles the group still needs come first, then the best parse on a key close to yours. Nobody is marked as "best".
 - The role someone applied for decides what is shown first: damage for DPS and tanks, healing for healers.
 - People who applied together stay together in one frame, because you accept them as one.
-- People who left or were declined stay in gray, with the reason.
+- People who left or were declined stay in gray with the reason for 15 seconds, or until Clear. The addon keeps sending them, so the app remembers who is done. Someone who applies again is back in the list.
 - Only applicants are looked up, not your own team, because each lookup costs a point.
 
 **The window**
