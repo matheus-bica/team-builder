@@ -44,6 +44,11 @@ if (process.versions.electron) {
     const addon = path.join(wow, 'Interface', 'AddOns', 'TeamBuilder', 'TeamBuilder.lua'), copied = fs.existsSync(addon);
     fs.appendFileSync(addon, '-- older');
     steps.push(await waiting().then(() => wait(1100)).then(waiting));
+    await until('!document.querySelector("[data-part-of=settings]").hidden');
+    const keyForm = await js(`['#wclid', '#wclsecret', '#savekey'].every((selector) => {
+      const control = document.querySelector(selector);
+      return control.getClientRects().length > 0 && control.closest('[data-part-of="settings"]')?.firstElementChild.id === 'keypart';
+    })`);
     const saved = [await js('api.saveKey("id", "")'), await js('api.saveKey("id", "01234567-89ab-cdef-0123-456789abcdef")'), await js('api.saveKey("id", " secret ")')];
     const tested = [];
     for (const good of [false, true]) { keyWorks = good; await js('document.querySelector("#testkey").click()'); await wait(150); tested.push(await js('document.querySelector("#notice").textContent')); }
@@ -71,7 +76,7 @@ if (process.versions.electron) {
     for (const value of [1.25, 7]) sizes.push(await size(value));
     win.setSize(1546, 936); await wait(300); sizes.push(await js('api.state().then((s) => [s.textSize.chosen, s.textSize.now].join())'));
     win.setSize(1100, 780); await wait(300); sizes.push(await size('auto'));
-    console.log(`RESULT ${JSON.stringify({ sizes, keys, steps, copied, saved, tested, before, asked, loadAll, load, closed, again: place })}`);
+    console.log(`RESULT ${JSON.stringify({ sizes, keys, steps, copied, keyForm, saved, tested, before, asked, loadAll, load, closed, again: place })}`);
     app.exit();
   }).catch((e) => { console.log(e); app.exit(1); });
 } else {
@@ -82,7 +87,7 @@ if (process.versions.electron) {
     try {
       const out = await new Promise((done) => execFile(require('electron'), [__filename], { env: { ...process.env, TB_DATA: data }, timeout: 30_000 }, (e, stdout, stderr) => done(stdout + (e ? stderr : ''))));
       assert.deepEqual(JSON.parse(/RESULT (.*)/.exec(out)?.[1] ?? JSON.stringify(out)), {
-        steps: ['Where is WoW installed?,Choose folder', 'Where is WoW installed?,Choose folder', 'Add the addon to WoW,Install addon', 'Addon installed,', 'Update the addon,Update addon'], copied: true, saved: [false, false, true],
+        steps: ['Where is WoW installed?,Choose folder', 'Where is WoW installed?,Choose folder', 'Add the addon to WoW,Install addon', 'Addon installed,', 'Update the addon,Update addon'], copied: true, keyForm: true, saved: [false, false, true],
         tested: ['The test failed. Warcraft Logs rejected the API key. Paste the client ID and the client secret again.', 'The key works. 3% of this hour’s allowance used.'],
         before: 0, asked: 1, loadAll: 'Load all (2 points)', load: 2, closed: 'taskbar', again: 'shown', sizes: ['1.25,1.25,true', '1.25,1.25,true', '1.25,1.5', 'auto,1,true'], keys: ['Murder Row,Set key', 'Murder Row,Key +15', 'Murder Row +16,nothing to set'] });
     } finally { fs.rmSync(data, { recursive: true, force: true }); }

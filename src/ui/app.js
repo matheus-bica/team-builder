@@ -128,7 +128,7 @@ start((state) => keepFocus(() => {
   showStatus(state);
   showFilters(state);
   showRows(state);
-  if (!started && !state.settings.hasKey) $('.settings').prepend($('#keypart')); // the first thing to do on a new computer
+  if (!started && !state.settings.hasKey) $('[data-part-of="settings"]').prepend($('#keypart')); // the first thing to do on a new computer
   started = true;
   if (panel !== 'update' && panel !== 'versions') large.close(); // or it would cover the applicants
   PANELS[panel]?.(state);
