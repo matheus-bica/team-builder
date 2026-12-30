@@ -184,7 +184,7 @@ button.load, .dungeons .dungeon button.load { display: inline-block; padding: 4p
 
 .settings { flex: 1; overflow-y: auto; padding: 24px max(28px, calc(50% - 300px)); }
 .settings h2 { font-size: 18px; font-weight: 600; margin: 32px 0 4px; }
-.settings > :first-child, .settings > :first-child h2, .settings > #windowmode[hidden] + h2 { margin-top: 0; }
+.settings > :first-child, .settings > :first-child h2, .settings > #windowmode[hidden]:first-child + h2 { margin-top: 0; }
 .settings p { margin: 4px 0 10px; }
 .settings ol { margin: 4px 0 14px; padding-left: 20px; }
 .settings li { margin: 6px 0; }

@@ -1,4 +1,5 @@
 [
+  {"version": "1.9.1", "date": "2026-12-29", "changes": ["On a new installation, the form for your Warcraft Logs key is back at the top of Settings. Since 1.5.0 it was missing there, so new players could not add a key."]},
   {"version": "1.9.0", "date": "2026-12-29", "changes": ["An icon in the game shows that the addon is following your listed group. Type /tb settings to move, resize or lock it.", "On Windows you can now choose a normal window in Settings, so other windows can cover Team Builder.", "Team Builder has a new icon. New addon version 1.6."]},
   {"version": "1.8.0", "date": "2026-12-28", "changes": ["People who left or were declined now disappear by themselves after 15 seconds. Someone who applies again is back in the list as usual.", "The new Clear button next to \"No longer applying\" removes them right away."]},
   {"version": "1.7.1", "date": "2026-12-28", "changes": ["A text size you choose now also grows when you stretch the window. Before, it stayed the same.", "Close on a large picture works again, also when the picture covers the bar at the top."]},
