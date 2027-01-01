@@ -1,5 +1,6 @@
 // Raider.IO (score, runs) and Warcraft Logs (parses, log links).
 const { plain } = require('./names');
+const { roleOf } = require('./teams');
 
 const RIO = 'https://raider.io/api/v1';
 const WCL = 'https://www.warcraftlogs.com';
@@ -29,6 +30,7 @@ function run(r) {
   return {
     dungeon: r.dungeon, level: r.mythic_level, timed: r.num_keystone_upgrades > 0, upgrades: r.num_keystone_upgrades,
     ms: r.clear_time_ms, limit: r.par_time_ms, date: r.completed_at, score: r.score, url: r.url,
+    spec: r.spec?.name ?? null, start: Date.parse(r.completed_at) - r.clear_time_ms,
   };
 }
 
@@ -217,7 +219,8 @@ function createLookup({ fetch, now = Date.now, credentials, saved = [] }) {
   async function parses(player, region, slug, dungeon) {
     const { hidden, dungeons: found } = await perDungeon(player, region, slug, dungeon);
     if (hidden) return { hidden: true };
-    const list = found.map((d) => ({ dungeon: d.dungeon, percent: Math.max(0, ...d.runs.map((r) => r.percent ?? 0)) })).filter((d) => d.percent);
+    const best = (runs) => Math.max(0, ...runs.map((r) => r.percent ?? 0)), fits = (r) => !r.spec || roleOf(r.spec) === player.role; // in the role they applied for, when there is one
+    const list = found.map((d) => ({ dungeon: d.dungeon, percent: best(d.runs.filter(fits)) || best(d.runs) })).filter((d) => d.percent);
     return list.length ? { average: Math.floor(list.reduce((sum, r) => sum + r.percent, 0) / list.length), list } : null;
   }
 

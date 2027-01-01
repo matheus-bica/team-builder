@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { bestRun, mergeRuns } = require('../src/record');
+const { bestRun, logOf, mergeRuns } = require('../src/record');
 const { indexRuns, playedWith } = require('../src/together');
 
 const at = (minute) => minute * 60_000;
@@ -35,5 +35,19 @@ test('the best key in a dungeon comes from whoever knows the best one, with upgr
   assert.deepEqual(best(site(16, 1_900_000), site(15, 1_700_000)), [15, true, 1, 1_700_000], 'one lower in time goes before one over time');
   assert.deepEqual(best(site(18, 1_900_000), site(15, 1_700_000)), [18, false, 0, 1_900_000]);
   assert.equal(bestRun([null, undefined], limit), null);
-  assert.deepEqual(bestRun([logged(12, 1_000_000)], null), { level: 12, timed: true, upgrades: undefined, ms: null, limit: null }, 'no timer known');
+  assert.deepEqual(bestRun([logged(12, 1_000_000)], null), { level: 12, timed: true, upgrades: undefined, ms: null, limit: null, spec: null, start: null, score: null }, 'no timer known');
+});
+
+test('the parse of a dungeon is the one of their best finished key, never of a lower one', () => {
+  const at = 1e12, log = (level, percent, spec = 'Feral', date = 1) => ({ level, percent, spec, date }), key = { level: 17, spec: 'Feral', start: at };
+  const of = (...logs) => logOf(key, logs)?.percent;
+  assert.equal(of(log(17, 90), log(17, 50, 'Feral', at + 1000), log(12, 99)), 50, 'the log of that very run');
+  assert.equal(of(log(17, 40), log(17, 90), log(17, 95, 'Guardian')), 90, 'another one at that level, with the same spec');
+  assert.equal(of(log(16, 99), log(17, 95, 'Guardian')), undefined, 'no log of that key');
+  assert.equal(logOf(null, [log(17, 90)]), null);
+});
+
+test('of two equal keys the one with the build they applied with is the best', () => {
+  const run = (spec, ms, level = 17) => ({ level, timed: true, spec, ms }), best = (...runs) => bestRun(runs, 1_800_000, { role: 'DAMAGER', spec: 'Balance' }).spec;
+  assert.deepEqual([best(run('Guardian', 1), run('Feral', 2), run('Balance', 3)), best(run('Guardian', 1), run('Feral', 2)), best(run('Guardian', 1, 18), run('Balance', 1))], ['Balance', 'Feral', 'Guardian']);
 });

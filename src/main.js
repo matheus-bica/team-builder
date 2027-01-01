@@ -7,7 +7,7 @@ const { createTracker } = require('./tracker');
 const { createWatcher } = require('./watcher');
 const { createLogReader } = require('./gamelog');
 const { createLookup, KEEP, DIFFICULTIES, findDungeon, sameDungeon, useDungeon } = require('./lookup');
-const { bestRun, keyRecord, mergeRuns } = require('./record');
+const { bestRun, keyRecord, logOf, mergeRuns } = require('./record');
 const { teamStats } = require('./teams');
 const { indexRuns, playedWith } = require('./together');
 const own = require('./own');
@@ -164,12 +164,21 @@ function historyOf(key) {
     return { runs, shown: runs.map(({ id, url, log, ...run }) => run), record: keyRecord(runs) };
   });
 }
+// Their best finished key in each of these dungeons, with its log.
+function keysOf(player, names, history, logs) {
+  const best = results.get(player.key)?.rio?.data?.best ?? [];
+  return names.map((dungeon) => {
+    const there = (r) => sameDungeon(r.dungeon, dungeon), limit = [...results.values()].flatMap((f) => f.rio?.data?.best ?? []).find(there)?.limit ?? null; // the same for everyone
+    const run = bestRun([dungeon === listedDungeon() ? player.gameBest : null, best.find(there), ...history.filter(there)], limit, player.group === 'ME' ? null : withRole(player)); // the game is first to know a key, but not its time
+    return { dungeon, run, log: logOf(run, (logs?.data?.list ?? []).filter(there)) };
+  });
+}
 // What changes on screen when the switch shows the other parse.
-function altOf(player, raid) {
+function altOf(player, raid, names) {
   if (!viewOf(player).alt) return null;
   const { rio, 'alt logs': logs, ...found } = results.get(player.key) ?? {};
   const history = once(`history alt ${player.key}`, [rio?.data, logs?.data], () => mergeRuns(rio?.data?.runs ?? [], logs?.data?.runs ?? []).map(({ id, url, log, ...run }) => run));
-  return { logs: without(logs, 'runs') ?? { status: 'loading' }, wcl: null, history, raid: raid ? raidShown(found, `alt ${raidPart(raid)}`) : null };
+  return { logs: without(logs, 'runs') ?? { status: 'loading' }, wcl: null, history, keys: keysOf(player, names, history, logs), raid: raid ? raidShown(found, `alt ${raidPart(raid)}`) : null };
 }
 function togetherWith(key) {
   const mine = myCharacters();
@@ -223,17 +232,17 @@ function viewMine(player, show) {
 
 function view() {
   const { players, team } = tracker.current, left = tracker.leftAt(Date.now(), panel === 'player' ? selected : null), raid = listedRaid(), here = listedDungeon();
-  const limit = here ? [...results.values()].flatMap((f) => f.rio?.data?.best ?? []).find((r) => sameDungeon(r.dungeon, here))?.limit ?? null : null; // the same for everyone
   const show = (p) => {
     const found = results.get(p.key) ?? {}, rio = found.rio?.data;
     const done = raid && rio?.progress[raid.slug], { shown, record } = historyOf(p.key);
+    const names = p.key !== selected ? [here].filter(Boolean) : dungeons.length ? dungeons.map((d) => d.name) : (rio?.best ?? []).map((r) => r.dungeon), keys = keysOf(p, names, shown, found.logs);
     return {
       ...found, ...slim(found), ...withRole(p), inGroup: players.filter((o) => o.group === p.group).length,
-      bestHere: here ? bestRun([p.gameBest, rio?.best.find((r) => sameDungeon(r.dungeon, here)), ...shown.filter((r) => sameDungeon(r.dungeon, here))], limit) : null, // the game is first to know a key, but not its time
+      keys, bestHere: keys.find((k) => k.dungeon === here)?.run ?? null,
       parseHere: here ? found.wcl?.data?.list.find((r) => sameDungeon(r.dungeon, here))?.percent ?? null : null,
       raid: raid ? raidShown(found, raidPart(raid)) : null,
       progress: done ? { killed: done[`${raid.difficulty.name.toLowerCase()}_bosses_killed`], total: done.total_bosses, best: done.summary } : null,
-      healing: viewOf(p).healing, alt: p.key === selected || p.group === 'ME' ? altOf(p, raid) : null,
+      healing: viewOf(p).healing, alt: p.key === selected || p.group === 'ME' ? altOf(p, raid, names) : null,
       history: shown, record, together: togetherWith(p.key),
     };
   };
@@ -262,10 +271,11 @@ let lastSent = '', sending = null;
 function push() { sending ??= setTimeout(send, 100); }
 function send() {
   sending = null;
+  if (win.isDestroyed()) return; // the app is quitting
   const state = view(), json = JSON.stringify(state);
   if (json === lastSent) return;
   lastSent = json;
-  if (!win.isDestroyed()) win.webContents.send('state', state);
+  win.webContents.send('state', state);
 }
 
 // ---- lookups

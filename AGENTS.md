@@ -63,8 +63,11 @@ Do not undo these in a pull request about something else. If one should change, 
 
 **The list**
 - The title is the listed dungeon with its icon and the level of your key. − and + show only when WoW does not tell the level.
-- One list, no separate areas per role: roles the group still needs come first, then the best parse on a key close to yours. Nobody is marked as "best".
+- One list, no separate areas per role: roles the group still needs come first, then the best parse, worth more above your key and less below. Nobody is marked as "best".
 - The role someone applied for decides what is shown first: damage for DPS and tanks, healing for healers.
+- A key or parse played in another role than they applied for is framed, with the icon and color of the role they played and "as tank", "as healer" or "as DPS". On both the key and the parse, in the list and in the details. Another spec of the same role is not marked.
+- The parse shown is always the one of their highest finished key in that dungeon, in the list and in the details. Without a log it says "no log at +17", never the parse of a lower key.
+- The order counts that parse only when it is in the role they applied for. Otherwise it counts their log in that role closest to your key, and the tooltip says which.
 - People who applied together stay together in one frame, because you accept them as one.
 - People who left or were declined stay in gray with the reason for 15 seconds, or until Clear. The addon keeps sending them, so the app remembers who is done. Someone who applies again is back in the list.
 - Only applicants are looked up, not your own team, because each lookup costs a point.

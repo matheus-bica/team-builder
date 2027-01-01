@@ -1,5 +1,6 @@
 // Orders applicants for the listed key or raid, and decides who passes the filter.
 const { sameDungeon } = require('./lookup');
+const { roleOf } = require('./teams');
 
 // How much each part counts: 0 off, 1 low, 2 medium, 4 high. The user can change these in Settings.
 const DEFAULTS = { parse: 4, level: 0, score: 0, main: 0, previous: 0 };
@@ -21,7 +22,8 @@ function killPoints({ progress, raid }) {
   return Math.max(killed / 2, points.reduce((a, b) => a + b, 0) / (points.length || 1)); // Raider.IO also knows kills nobody logged
 }
 
-// Returns key -> { total, score, level, parse, main, previous, log }. log is the one closest to your key: the row shows it and the parse counts it.
+// Returns key -> { total, score, level, parse, main, previous, log, counts }. log is the one of their best key, which the row shows. counts is the one the order uses:
+// the same, or without one in the role they applied for, the log in that role closest to your key.
 function rank(players, { here, target, raid, weights = raid ? RAID_DEFAULTS : DEFAULTS }) {
   const runsOf = (p) => p.history.filter((r) => !here || sameDungeon(r.dungeon, here));
   const reached = (p) => Math.max(0, ...runsOf(p).map((r) => (r.timed === false ? r.level - 1 : r.level)));
@@ -31,17 +33,19 @@ function rank(players, { here, target, raid, weights = raid ? RAID_DEFAULTS : DE
   const goal = target ?? Math.max(0, ...players.map(reached));
   const ranks = new Map(players.map((p) => {
     const site = raid ? p.raid : p.wcl;
-    let log = null, parse = waiting(site) || site.status === 'error' ? 50 : 0; // no answer yet is not the player's fault, no logs is
+    const fits = (l) => l?.percent != null && (!p.role || !l.spec || roleOf(l.spec) === p.role); // a parse compares players of one spec, so a tank's says nothing about a DPS
+    let log = null, counts = null, parse = waiting(site) || site.status === 'error' ? 50 : 0; // no answer yet is not the player's fault, no logs is
     if (site?.status === 'ok') parse = site.data.average;
     if (!raid && here && p.logs?.status === 'ok') {
       const near = (l) => Math.abs(l.level - goal); // a great parse on an easy key says little
-      [log = null] = (p.logs.data?.list ?? []).filter((l) => l.percent != null && sameDungeon(l.dungeon, here)).sort((a, b) => near(a) - near(b) || b.level - a.level || b.percent - a.percent);
+      log = p.keys?.find((k) => sameDungeon(k.dungeon, here))?.log ?? null;
+      [counts = null] = fits(log) ? [log] : (p.logs.data?.list ?? []).filter((l) => fits(l) && sameDungeon(l.dungeon, here)).sort((a, b) => near(a) - near(b) || b.level - a.level || b.percent - a.percent);
     }
     // A parse on a higher key than yours is worth more, on a lower key less.
-    if (!raid && here && site?.status === 'ok') parse = log ? limit(log.percent + 8 * (log.level - goal)) : p.logs?.status === 'ok' ? 0 : p.parseHere ?? 0;
+    if (!raid && here && site?.status === 'ok') parse = counts ? limit(counts.percent + 8 * (counts.level - goal)) : p.logs?.status === 'ok' ? 0 : p.parseHere ?? 0;
     const level = raid ? killPoints(p) : reached(p) ? limit(80 + 10 * (reached(p) - goal)) : 0;
     const parts = { score: byScore(p), level, parse, main: byMain(p), previous: waiting(p.rio) || p.rio.status === 'error' ? 50 : byPrevious(p) };
-    return [p.key, { ...parts, total: Object.keys(DEFAULTS).reduce((all, part) => all + weights[part] * parts[part], 0) / sum + parts.score / 1000, log }]; // the score only breaks ties
+    return [p.key, { ...parts, total: Object.keys(DEFAULTS).reduce((all, part) => all + weights[part] * parts[part], 0) / sum + parts.score / 1000, log, counts }]; // the score only breaks ties
   }));
   return ranks;
 }

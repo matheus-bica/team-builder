@@ -15,10 +15,10 @@ if (process.versions.electron) {
   fs.cpSync(path.join(ROOT, 'addon', 'TeamBuilder'), path.join(wow, 'Interface', 'AddOns', 'TeamBuilder'), { recursive: true });
   fs.writeFileSync(path.join(DATA, 'settings.json'), JSON.stringify({ wowDir: wow, wclId: 'x', wclSecret: 'eA==' }));
 
-  // name: score, class, role on Raider.IO, best key, class and role in WoW, spec
+  // name: score, class, role on Raider.IO, best key, class and role in WoW, spec, the spec they played and the level of their log when those differ
   const PLAYERS = {
-    Aldren: [3120, 'Mage', 'DPS', 17, 'DAMAGER', 'Frost'], Corvane: [3050, 'Warrior', 'TANK', 17, 'TANK', 'Protection'], Brisa: [2980, 'Priest', 'HEALING', 16, 'HEALER', 'Holy'],
-    Dunmar: [2700, 'Rogue', 'DPS', 14, 'DAMAGER', 'Outlaw'], Elowyn: [2810, 'Druid', 'DPS', 15, 'DAMAGER', 'Balance'], Fenwick: [2790, 'Hunter', 'DPS', 15, 'DAMAGER', 'Marksmanship'],
+    Aldren: [3120, 'Mage', 'DPS', 17, 'DAMAGER', 'Frost'], Elowyn: [3080, 'Druid', 'DPS', 17, 'DAMAGER', 'Balance', 'Guardian'], Corvane: [3050, 'Warrior', 'TANK', 17, 'TANK', 'Protection', 'Fury'],
+    Brisa: [2980, 'Priest', 'HEALING', 16, 'HEALER', 'Holy', 'Holy', 14], Dunmar: [2700, 'Rogue', 'DPS', 14, 'DAMAGER', 'Outlaw'], Fenwick: [2790, 'Hunter', 'DPS', 15, 'DAMAGER', 'Marksmanship'],
   };
   const DUNGEONS = ['Altar of Fangs', 'Murder Row', 'Voidscar Arena', 'Ruby Life Pools', 'Windrunner Spire', 'Skyreach', 'Pit of Saron', 'Seat of the Triumvirate'];
   const json = (body) => new Response(JSON.stringify(body)), nobody = () => new Response('{}', { status: 404 });
@@ -27,17 +27,17 @@ if (process.versions.electron) {
     if (url.includes('characters/profile')) {
       const name = new URL(url).searchParams.get('name');
       if (!PLAYERS[name]) return nobody();
-      const [score, cls, role, level] = PLAYERS[name];
+      const [score, cls, role, level, , spec, played = spec] = PLAYERS[name];
       return json({ realm: 'Stormrage', profile_url: `https://raiderio.com/characters/us/stormrage/${name}`, class: cls, active_spec_role: role,
         mythic_plus_scores_by_season: [{ scores: { all: score, tank: score, healer: score, dps: score } }, { scores: { all: score - 140 } }],
-        mythic_plus_best_runs: DUNGEONS.map((dungeon, i) => ({ dungeon, mythic_level: level - (i * name.length) % 4 + (i === 1 ? 1 : 0), num_keystone_upgrades: 1, clear_time_ms: 1_650_000, par_time_ms: 1_800_000, completed_at: `2026-12-2${i}T10:00:00Z`, score: 180, url: 'https://raider.io/x', keystone_run_id: name.length * 100 + i })) });
+        mythic_plus_best_runs: DUNGEONS.map((dungeon, i) => ({ dungeon, spec: { name: played }, mythic_level: level - (i === 1 ? 0 : (i * name.length) % 4), num_keystone_upgrades: 1, clear_time_ms: 1_650_000, par_time_ms: 1_800_000, completed_at: `2026-12-2${i}T10:00:00Z`, score: 180, url: 'https://raider.io/x', keystone_run_id: name.length * 100 + i })) });
     }
     if (url.endsWith('/token')) return json({ access_token: 'x', expires_in: 999 });
     if (!options?.body) return nobody(); // also the pictures and updates on GitHub
     const { query } = JSON.parse(options.body);
     if (query.includes('worldData')) return json({ data: { rateLimitData: { limitPerHour: 1000, pointsSpentThisHour: 30, pointsResetIn: 900 }, worldData: { zones: [{ id: 5, name: 'Mythic+ Season 2', frozen: false, encounters: DUNGEONS.map((name, i) => ({ id: i + 1, name })) }] } } });
-    const [score, , , level] = PLAYERS[Object.keys(PLAYERS).find((name) => options.body.toLowerCase().includes(name.toLowerCase()))] ?? PLAYERS.Aldren;
-    const ranks = [{ bracketData: level, medal: 'gold', rankPercent: 40 + (score - 2700) / 8, amount: score * 600, report: { code: 'a', fightID: 1 } }];
+    const [score, , , level, , spec, played = spec, logged = level] = PLAYERS[Object.keys(PLAYERS).find((name) => options.body.toLowerCase().includes(name.toLowerCase()))] ?? PLAYERS.Aldren;
+    const ranks = [{ bracketData: logged, medal: 'gold', rankPercent: 40 + (score - 2700) / 8, amount: score * 600, spec: played, duration: 1_650_000, startTime: Date.parse('2026-12-21T09:32:30Z'), report: { code: 'a', fightID: 1 } }];
     return json({ data: { characterData: { character: { hidden: false, ...Object.fromEntries([...query.matchAll(/\be(\d+):/g)].map(([, id]) => [`e${id}`, { ranks }])) } } } });
   };
   Object.assign(safeStorage, { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(s), decryptString: (b) => b.toString() });
@@ -50,7 +50,7 @@ if (process.versions.electron) {
   require(path.join(ROOT, 'src', 'main.js'));
 
   const listing = (gone) => onText(['LISTED\t1\t3\t0\t1\tMurder Row (Mythic Keystone)\t8\t1\t16', ...Object.entries(PLAYERS).map(([name, [score, cls, , , role, spec]], i) =>
-    [Math.min(i, 4), `${name}-Stormrage`, cls.toUpperCase(), role, 330, score, spec, i < 3 || !gone ? 'applied' : i === 3 ? 'declined' : 'cancelled'].join('\t'))].join('\n'));
+    [i, `${name}-Stormrage`, cls.toUpperCase(), role, 330, score, spec, i < 4 || !gone ? 'applied' : i === 4 ? 'declined' : 'cancelled'].join('\t'))].join('\n'));
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   app.whenReady().then(async () => {
     const [win] = BrowserWindow.getAllWindows(), js = (code) => win.webContents.executeJavaScript(code);

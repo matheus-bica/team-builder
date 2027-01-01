@@ -48,4 +48,4 @@ function teamStats(runs, ownClass, { from, to } = {}) {
   };
 }
 
-module.exports = { teamStats };
+module.exports = { roleOf, teamStats };

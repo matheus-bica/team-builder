@@ -62,10 +62,14 @@ test('last season and a strong main lift an alt, and the weights decide how much
   assert.equal(rank([alt], { ...context, weights: { score: 0, level: 0, parse: 0, main: 0, previous: 0 } }).get('a').total < 1, true, 'everything off');
 });
 
-test('the row shows and counts the log closest to your key', () => {
-  const list = [{ dungeon: "Kings' Rest", level: 18, percent: 7 }, { dungeon: "Kings' Rest", level: 13, percent: 99 }, { dungeon: 'Murder Row', level: 17, percent: 50 }];
-  const { log, parse } = rank([player('a', 3000, 13, 99, { logs: { status: 'ok', data: { list } } })], { here: 'Kings Rest', target: 17 }).get('a');
-  assert.deepEqual([log.level, log.percent, parse], [18, 7, 15]);
+test('the order counts the log the row shows, or without a parse in their role there, their closest one in it', () => {
+  const log = (spec, level, percent) => ({ dungeon: "Kings' Rest", spec, level, percent }), tank = log('Guardian', 18, 95), cat = log('Feral', 15, 60), low = log('Feral', 13, 99), other = { ...log('Feral', 17, 100), dungeon: 'Murder Row' };
+  const of = (role, best, ...list) => { const r = rank([player('a', 3000, 17, 95, { role, keys: [{ dungeon: 'Kings Rest', log: best }], logs: { status: 'ok', data: { list } } })], { here: 'Kings Rest', target: 17 }).get('a'); return [r.log?.level ?? null, r.counts?.level ?? null, r.parse]; };
+  assert.deepEqual(of('TANK', tank, tank, cat), [18, 18, 100]);
+  assert.deepEqual(of('DAMAGER', tank, tank, low, cat, other), [18, 15, 44], 'shown, but a tank parse says nothing about a DPS');
+  assert.deepEqual(of('DAMAGER', null, low, cat), [null, 15, 44], 'no log of their best key');
+  assert.deepEqual(of('DAMAGER', tank, tank), [18, null, 0]);
+  assert.deepEqual(of('DAMAGER', log(null, 17, 50), cat), [17, 17, 50], 'an unknown spec counts');
 });
 
 test('the score of the game goes before the older one of Raider.IO', () => {
