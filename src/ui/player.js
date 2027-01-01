@@ -25,7 +25,7 @@ const unfolded = new Map();
 const isOpen = (player, name) => unfolded.get(`${player.key} ${name}`) ?? false;
 
 // DPS or HPS with its parse, like Warcraft Logs shows it: 351.8K (66)
-const withParse = (log, unit = '') => el('span', {}, el('span', { class: 'num' }, log.amount == null ? '–' : compact.format(log.amount) + unit), log.percent == null ? null : el('span', { class: 'num', style: `color:${parseColor(log.percent)}` }, ` (${log.percent})`));
+const withParse = (log, player) => el('span', {}, el('span', { class: 'num' }, log.amount == null ? '–' : compact.format(log.amount)), log.percent == null ? null : ' ', log.percent == null ? null : played(otherRole(log, player), `(${log.percent})`, { style: `color:${parseColor(log.percent)}` }));
 
 // Opens one tab of the log on Warcraft Logs, which costs no points.
 const onSite = (log, text, tab) => el('button', { class: 'link', title: 'Open on Warcraft Logs, in the browser', onclick: () => api.open(`${log.url}&type=${tab}`) }, text);
@@ -48,7 +48,7 @@ function noLogs(player, name, state) {
     const busy = isLoading(player, name);
     return el('button', { class: 'load', title: 'Costs 1 Warcraft Logs point', 'aria-label': `Load logs of ${name}`, disabled: busy, onclick: (e) => { e.stopPropagation(); load(player, [name]); } }, busy ? '…' : 'Load');
   }
-  return gap(logs ?? wcl, 'no logs') ?? el('span', { class: 'quiet' }, 'no logs');
+  return gap(logs ?? wcl, 'no logs') ?? el('span', { class: 'quiet' }, 'no log');
 }
 
 function loadAll(player, dungeons, state) {
@@ -63,31 +63,29 @@ function dungeonTable(player, dungeons, state) {
   const cell = (main, note) => el('td', {}, main, note ? el('small', {}, note) : null);
   const time = (ms) => el('span', { class: 'num' }, ms ? clock(ms) : '–');
   const score = (n) => el('span', { class: 'num' }, n ? n.toFixed(1) : '–');
-  const key = (run) => el('span', { class: `num ${run.timed === false ? 'quiet' : ''}` }, keyText(run, run.limit ?? limitOf(run.dungeon, state)));
+  const key = (run, name, swap) => played(swap, keyText(run, run.limit ?? limitOf(name, state)), { kind: run.timed === false ? 'quiet' : '' });
   const lines = ({ name, icon }) => {
     const logs = (player.logs?.data?.list ?? []).filter((l) => same(l.dungeon, name)), history = player.history.filter((r) => same(r.dungeon, name));
-    const listed = rio?.data?.best.find((r) => same(r.dungeon, name)), best = listed ?? logs[0], open = isOpen(player, name);
-    const spec = best && (best.spec ?? history.find((r) => r.level === best.level && r.ms === best.ms)?.spec);
-    const [top] = [...logs].sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0) || b.percent - a.percent);
+    const { run: best, log } = player.keys.find((k) => same(k.dungeon, name)) ?? {}, swap = otherRole(best, player), logSwap = otherRole(log, player), open = isOpen(player, name);
     const missing = notAsked(player, name, state);
     const toggle = () => { unfolded.set(`${player.key} ${name}`, !open); keepFocus(() => showPlayer(lastState)); };
     const runs = [...logs, ...history.filter((r) => r.percent === undefined).map((r) => ({ ...r, date: r.start }))].sort((a, b) => b.level - a.level || b.date - a.date);
     return [
       el('tr', { class: `dungeon ${name === state.dungeon ? 'here' : ''}`, 'data-at': name, onclick: toggle },
         el('th', { scope: 'row' }, el('button', { 'aria-expanded': String(open) }, el('i', {}), icon ? picture(icon) : null, name)),
-        ...(best ? [cell(key(best), spec), cell(score(best.score)), cell(time(best.ms), best.limit ? timeLeft(best) : null)]
+        ...(best ? [cell(key(best, name, swap), best.spec && swap ? asRole(swap, best.spec) : best.spec), cell(score(best.score ?? log?.score)), cell(time(best.ms), best.ms ? timeLeft(best) : null)]
           : [cell(gap(rio, 'no profile') ?? el('span', { class: 'quiet' }, 'no run')), cell(null), cell(null)]),
-        top ? cell(withParse(top), `at +${top.level}${top.spec ? ` ${top.spec}` : ''}`) : cell(noLogs(player, name, state)),
+        log ? cell(withParse(log, player), logSwap ? asRole(logSwap, `at +${log.level} ${logSwap.text}`) : `at +${log.level} ${log.spec ?? ''}`) : cell(noLogs(player, name, state), best && !missing && player.logs?.status === 'ok' ? `at +${best.level}` : null),
         cell(el('span', { class: 'num' }, history.length ? String(history.length) : '–'))),
       ...(!open ? [] : !runs.length ? [el('tr', { class: 'run' }, el('td', { colspan: 6, class: 'quiet' }, 'No known runs in this dungeon this season.'))] : [
         ...runs.map((r) => el('tr', { class: 'run' }, el('th', { scope: 'row' }, [day(r.date), r.spec].filter(Boolean).join(', ')),
-          cell(key(r)), cell(score(r.score)), cell(time(r.ms), r.timed == null ? null : r.timed ? 'timed' : 'over time'), cell(r.code ? withParse(r) : el('span', { class: 'quiet' }, missing ? 'not loaded' : 'no log')),
+          cell(key(r, name)), cell(score(r.score)), cell(time(r.ms), r.timed == null ? null : r.timed ? 'timed' : 'over time'), cell(r.code ? withParse(r, player) : el('span', { class: 'quiet' }, missing ? 'not loaded' : 'no log')),
           cell(r.code ? el('span', { class: 'sitelinks' }, onSite(r, 'Kicks', 'interrupts'), onSite(r, 'Deaths', 'deaths')) : null))),
         ...(player.record.some((r) => same(r.dungeon, name)) ? [el('tr', { class: 'run' }, el('td', { colspan: 6 }, specs(player, name)))] : [])]),
     ];
   };
   return el('table', { class: 'dungeons' },
-    el('thead', {}, el('tr', {}, ...[['Dungeon'], ['Level', 'Their best key and the spec they played'], ['Score', 'Mythic+ score of that key'], ['Duration'], [`Top ${unit}`, `Highest ${unit} in a logged run, and its parse compared with the same key level`], ['Runs', 'Finished runs this season that Raider.IO or Warcraft Logs know']].map(([text, title]) => el('th', { scope: 'col', title }, text)))),
+    el('thead', {}, el('tr', {}, ...[['Dungeon'], ['Level', 'Their best key and the spec they played'], ['Score', 'Mythic+ score of that key'], ['Duration'], [`${unit} (parse)`, `From the log of their best key. The parse compares them with the same spec and key level`], ['Runs', 'Finished runs this season that Raider.IO or Warcraft Logs know']].map(([text, title]) => el('th', { scope: 'col', title }, text)))),
     el('tbody', {}, ...dungeons.flatMap(lines)));
 }
 

@@ -6,7 +6,7 @@ document.querySelectorAll('[data-panel]').forEach((b) => { b.onclick = () => api
 $('#getkey').onclick = () => api.open('https://www.warcraftlogs.com/api/clients/');
 const SCORE = ['Mythic+ score', 'This season, on this character'], MAIN = ["Main character's score", 'Helps good players on an alt. Needs the Raider.IO addon in WoW'], PREVIOUS = ['Last season', 'Their score last season, or their main’s when that is higher'];
 const PARTS = {
-  weights: { parse: ['Parse', 'On the key closest to yours. Worth more above your key, less below'], level: ['Key level here', 'Their best run in your dungeon, compared with your key'], score: SCORE, main: MAIN, previous: PREVIOUS },
+  weights: { parse: ['Parse', 'On their highest key here. Worth more above your key, less below'], level: ['Key level here', 'Their best run in your dungeon, compared with your key'], score: SCORE, main: MAIN, previous: PREVIOUS },
   raidWeights: { parse: ['Parse', 'Average of their best parses on the bosses of your raid and difficulty'], level: ['Boss kills', 'How many of the bosses they killed there, and how often'], score: SCORE, main: MAIN, previous: PREVIOUS },
 };
 const STEPS = [['Off', 0], ['Low', 1], ['Medium', 2], ['High', 4]];

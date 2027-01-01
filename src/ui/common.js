@@ -71,16 +71,28 @@ function specOf(p) {
   return p.spec || (spec && (!p.role || (SPEC_ROLES[spec] ?? 'DAMAGER') === p.role)) ? spec : ROLES[p.role];
 }
 
+// The role they played when it is not the one they applied for. Its parse says nothing about them in this role.
+const inText = (role) => (role === 'DAMAGER' ? 'DPS' : ROLES[role].toLowerCase());
+function otherRole(run, player) {
+  if (!run?.spec || !player.role || player.group === 'ME') return null;
+  const role = SPEC_ROLES[run.spec] ?? 'DAMAGER';
+  return role === player.role ? null : { role, kind: role.toLowerCase(), text: `as ${inText(role)}`, title: `Played as ${run.spec}, but they applied as ${player.spec || inText(player.role)}.` };
+}
+// A key or parse, in a frame with the icon of the role when it was played in another role.
+const played = (swap, text, { style, kind = '', ...props } = {}) => (swap ? el('span', { ...props, class: `num swapped ${swap.kind}`, title: swap.title }, roleIcon(swap.role), text) : el('span', { ...props, class: `num ${kind}`, style }, text));
+const asRole = (swap, text = swap.text) => el('small', { class: `as ${swap.kind}`, title: swap.title }, text);
+
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 // Switches every number between damage and healing. The player's role decides where it starts.
 const viewSwitch = (player) => el('span', { class: 'steps', role: 'group', 'aria-label': 'Show damage or healing' },
   ...[['Damage', false], ['Healing', true]].map(([text, healing]) => el('button', { 'aria-pressed': String(player.healing === healing), title: player.healing === healing ? null : 'Loads other logs the first time: 1 Warcraft Logs point per loaded dungeon', onclick: () => api.setView(player.key, healing) }, text)));
 const compare = (level, target) => (level > target ? `${level - target} above` : level < target ? `${target - level} below` : 'same level');
 
-// DPS or HPS in the log closest to your key. It comes with the parse.
-function runLine({ rank: { log }, role }) {
+// DPS or HPS in the log of their best key. It comes with the parse.
+function runLine(player) {
+  const { rank: { log }, role } = player, swap = otherRole(log, player);
   if (log?.amount == null) return null;
-  return el('span', { class: 'line', title: `In their +${log.level} log from ${day(log.date)}` }, el('b', {}, compact.format(log.amount), el('span', { class: 'unit' }, role === 'HEALER' ? ' hps' : ' dps')), el('span', { class: 'quiet' }, `at +${log.level}`));
+  return el('span', { class: 'line', title: `In their +${log.level} log from ${day(log.date)}` }, el('b', {}, compact.format(log.amount), el('span', { class: 'unit' }, role === 'HEALER' ? ' hps' : ' dps')), el('span', { class: 'quiet' }, `at +${log.level}`), swap ? el('span', { class: `as ${swap.kind}`, title: swap.title }, `as ${log.spec}`) : null);
 }
 
 // What to say while a site has no answer. Returns null when there is data to show.
@@ -165,17 +177,24 @@ function row(player, state) {
   let here = bestHere ? null : gap(rio, 'no profile'); // the game may know it without Raider.IO
   if (!here && state.raid) here = raidProgress(player, state);
   else if (!here) {
-    const run = bestHere ?? (state.dungeon ? null : [...rio.data.best].sort((a, b) => b.level - a.level)[0]);
+    const run = bestHere ?? (state.dungeon ? null : [...rio.data.best].sort((a, b) => b.level - a.level)[0]), swap = otherRole(run, player);
     here = run
-      ? el('span', {}, el('span', { class: `num ${!state.target || !state.dungeon ? '' : run.level >= state.target ? 'good' : run.level < state.target - 1 ? 'bad' : ''}`, title: [state.target && state.dungeon ? compare(run.level, state.target) : '', run.ms ? `${clock(run.ms)} of ${clock(run.limit)}` : ''].filter(Boolean).join(', ') || null }, keyText(run)),
+      ? el('span', {}, played(swap, keyText(run), { kind: !state.target || !state.dungeon ? '' : run.level >= state.target ? 'good' : run.level < state.target - 1 ? 'bad' : '', title: [state.target && state.dungeon ? compare(run.level, state.target) : '', run.ms ? `${clock(run.ms)} of ${clock(run.limit)}` : ''].filter(Boolean).join(', ') || null }),
+        swap ? asRole(swap) : null,
         el('small', {}, !state.dungeon ? 'best key' : !state.target ? (run.timed ? 'timed here' : 'over time here') : `${run.timed || run.ms ? '' : 'over, '}${compare(run.level, state.target)}`), run.ms && state.dungeon ? el('small', { class: run.timed ? '' : 'over' }, timeLeft(run)) : null)
       : el('span', { class: 'quiet' }, 'none here');
   }
-  let parse = state.settings.hasKey ? gap(state.raid ? player.raid : wcl, state.dungeon ? 'no logs here' : 'no logs') : el('span', { class: 'quiet', title: 'Add a Warcraft Logs key in Settings' }, 'logs off');
-  if (!parse) {
-    const hit = log ?? (player.parseHere != null ? { percent: player.parseHere } : null), easy = hit?.level && state.target - hit.level > 2, value = hit ? hit.percent : (state.raid ? player.raid : wcl).data.average;
-    parse = el('span', { title: `${hit ? 'Best' : 'Average'} ${player.role === 'HEALER' ? 'healing' : 'damage'} parse${hit ? ' here on the key closest to yours' : ', there is none for this one'}.${log ? ` Counts as ${Math.round(player.rank.parse)} in the order, because of the key level.` : ''}` },
-      el('span', { class: 'num', style: easy ? 'color:var(--quiet)' : `color:${parseColor(value)}` }, String(value)), el('small', {}, ((kind) => (!hit ? `avg. ${kind}` : !hit.level ? `${kind} parse` : easy ? `${state.target - hit.level} below key` : `${kind} at +${hit.level}`))(player.role === 'HEALER' ? 'heal' : 'dmg')));
+  // Always the parse of the key next to it, also when that key has no log.
+  const site = state.raid ? player.raid : state.dungeon && bestHere ? player.logs ?? wcl : wcl, healer = player.role === 'HEALER', { counts } = player.rank;
+  let parse = state.settings.hasKey ? gap(site, state.dungeon ? 'no logs here' : 'no logs') : el('span', { class: 'quiet', title: 'Add a Warcraft Logs key in Settings' }, 'logs off');
+  if (!parse && state.dungeon && bestHere) {
+    const swap = otherRole(log, player), easy = state.target - bestHere.level > 2, order = counts ? `The order counts ${counts === log ? 'it' : `their ${counts.percent} at +${counts.level}`} as ${rounded(player.rank.parse)}, because of the key level.` : 'Nothing counts in the order.';
+    parse = log?.percent == null ? el('span', { class: 'quiet', title: `${log ? 'Not ranked yet' : 'No log'} of their best key here. ${order}` }, log ? 'no parse' : 'no log', el('small', {}, `at +${bestHere.level}`))
+      : el('span', { title: `${healer ? 'Healing' : 'Damage'} parse of their best key here. ${order}` }, played(swap, String(log.percent), { style: easy ? 'color:var(--quiet)' : `color:${parseColor(log.percent)}` }),
+        swap ? asRole(swap) : el('small', {}, easy ? `${state.target - log.level} below key` : `${healer ? 'heal' : 'dmg'} at +${log.level}`));
+  } else if (!parse) {
+    const value = site.data.average;
+    parse = el('span', { title: `Average ${healer ? 'healing' : 'damage'} parse` }, el('span', { class: 'num', style: `color:${parseColor(value)}` }, String(value)), el('small', {}, `avg. ${healer ? 'heal' : 'dmg'}`));
   }
   return el('button', { class: `row ${player.gone ? 'gone' : ''} ${player.join ?? ''}`, 'data-key': player.key, 'aria-current': state.panel === 'player' && state.selected === player.key, style: classStyle(player) + groupStyle(player), onclick: (e) => api.select(player.key, e.target.closest('[data-dungeon]')?.dataset.dungeon) },
     portrait(player),
@@ -256,7 +275,7 @@ function tipContent(player, name, state, counts) {
       el('td', { class: 'num' }, keyText(r, limitOf(name, state))),
       el('td', { class: r.timed === false ? 'bad' : '' }, r.ms && limitOf(name, state) ? timeLeft({ ...r, limit: limitOf(name, state) }) : r.timed === null ? '' : r.timed ? 'timed' : 'over time'),
       el('td', {}, r.spec ?? ''),
-      el('td', {}, r.percent == null ? '' : el('span', { style: `color:${parseColor(r.percent)}` }, `${r.percent} parse`)),
+      el('td', {}, r.percent == null ? '' : played(otherRole(r, player), `${r.percent} parse`, { style: `color:${parseColor(r.percent)}` })),
       el('td', { class: 'quiet' }, day(r.start))))) : el('p', { class: 'quiet' }, 'No known runs'),
     runs.length > TIP_RUNS ? el('p', { class: 'quiet' }, `and ${runs.length - TIP_RUNS} older`) : null,
     note ? el('p', { class: 'quiet' }, note) : null].filter(Boolean);

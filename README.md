@@ -83,9 +83,11 @@ Run the packaging scripts on a Mac. For Apple silicon releases, use an Apple sil
 ### The list
 
 - **Title:** the dungeon you listed and the level of your key, which the app reads from the game. Applicants are compared with that level. For someone else's key WoW does not always tell the level, and then you can set it with `−` and `+`.
-- **Order:** roles your group still needs come first, then the best parse on a key close to yours. You can change what counts in Settings.
+- **Order:** roles your group still needs come first, then the best parse, which is worth more on a key above yours and less below. You can change what counts in Settings.
 - **Text size:** stretch the window and everything grows along, for example on a 4K or 8K screen. Choose the size it starts from, up to 400%, at the top of Settings or with Ctrl (Mac: ⌘) and + or −. With 0 it is automatic again. Sizes that do not fit on your screen are not offered.
 - **Each row:** score, best key in your dungeon with the time left, parse, and dps or hps. `+`, `++` and `+++` show how many levels the key went up.
+- **Parse:** always from their highest finished key in your dungeon. Without a log of that key it says "no log".
+- **Another role:** a key or parse they played in another role than they applied for gets a frame, the icon of that role and a label such as "as tank". A parse from another role does not count in the order.
 - **Marks:** friends, guild members, people who applied together, and players the game marks as leavers.
 - **Filters:** show only some roles, classes or specs.
 - **No longer applying:** people who left or were declined stay below the list for 15 seconds, with the reason. **Clear** removes them right away.

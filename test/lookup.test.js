@@ -73,6 +73,12 @@ test('Warcraft Logs: healer parses, log links, unranked and hidden players', asy
   assert.deepEqual(await setup(wcl({ hidden: true, zoneRankings: null })).lookup.logs(player, 'us'), { hidden: true });
 });
 
+test('the best parse is one in the role they applied for, when there is one', async () => {
+  const ranks = (...list) => ({ ranks: list.map(([spec, rankPercent]) => ({ spec, rankPercent, bracketData: 16 })) });
+  const { lookup } = setup(wcl({ e7: ranks(['Guardian', 95], ['Feral', 60]), e8: ranks(['Guardian', 90]) }));
+  assert.deepEqual((await lookup.parses({ ...player, role: 'DAMAGER' }, 'us', 'malganis')).list.map((d) => d.percent), [60, 90]);
+});
+
 test('Warcraft Logs: a wrong key says so', async () => {
   await assert.rejects(setup(() => reply({}, 401)).lookup.parses(player, 'us'), /rejected the API key/);
 });
