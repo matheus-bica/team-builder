@@ -77,9 +77,9 @@ if (process.versions.electron) {
     win.setSize(1546, 936); await wait(300); sizes.push(await js('api.state().then((s) => [s.textSize.chosen, s.textSize.now].join())'));
     win.setSize(1100, 780); await wait(300); sizes.push(await size('auto'));
     // Another role than they applied for stands out, on the key and on the parse, in the details and in the list.
-    const builds = await js(`['Balance', 'Feral', 'Guardian', 'Restoration', null].map((spec) => {
-      const log = spec && { level: 17, percent: 90, amount: 1e6, spec, date: 1 }, run = { level: 17, timed: true, ms: 1500000, limit: 1800000, spec }, ok = { status: 'ok', data: { all: true, list: [], best: [], recent: [] } };
-      const player = { key: 'x', name: 'X', realm: 'R', role: 'DAMAGER', class: 'DRUID', spec: 'Balance', group: 1, history: [], record: [], together: [], rio: ok, wcl: ok, logs: ok, bestHere: run, keys: [{ dungeon: 'A', run, log }], rank: { log, counts: null } };
+    const builds = await js(`['Balance', 'Feral', 'Guardian', 'Restoration', null, 'late'].map((spec) => {
+      const late = spec === 'late', log = spec && !late ? { level: 17, percent: 90, amount: 1e6, spec, date: 1 } : null, run = late ? null : { level: 17, timed: true, ms: 1500000, limit: 1800000, spec }, ok = { status: 'ok', data: { all: true, list: [], best: [], recent: [] } };
+      const player = { key: 'x', name: 'X', realm: 'R', role: 'DAMAGER', class: 'DRUID', spec: 'Balance', group: 1, history: [], record: [], together: [], rio: ok, wcl: late ? { status: 'none' } : ok, logs: ok, bestHere: run, keys: [{ dungeon: 'A', run, late, log }], rank: { log, counts: null } };
       const state = { ...lastState, dungeon: 'A', dungeons: [{ name: 'A' }], players: [player], left: [], target: 17, settings: { hasKey: true } };
       const cells = [...row(player, state).querySelectorAll('.here:not(.slot), .parse'), ...[...dungeonTable(player, state.dungeons, state).querySelectorAll('.dungeon td')].filter((_, i) => i === 0 || i === 3)];
       return cells.map((c) => (c.querySelector('.swapped') ? '[' + c.querySelector('.role').ariaLabel + '] ' : '') + c.textContent.trim()).join(' | ');
@@ -104,7 +104,7 @@ if (process.versions.electron) {
         quit: 'clean',
         builds: ['+17same level5:00 left | 90dmg at +17 | +17Balance | 1M (90)at +17 Balance', '+17same level5:00 left | 90dmg at +17 | +17Feral | 1M (90)at +17 Feral',
           '[Tank] +17as tanksame level5:00 left | [Tank] 90as tank | [Tank] +17Guardian | [Tank] 1M (90)at +17 as tank', '[Healer] +17as healersame level5:00 left | [Healer] 90as healer | [Healer] +17Restoration | [Healer] 1M (90)at +17 as healer',
-          '+17same level5:00 left | no logat +17 | +17 | no logat +17'],
+          '+17same level5:00 left | no logat +17 | +17 | no logat +17', 'nonein time | no login time | none in time | no log'],
         steps: ['Where is WoW installed?,Choose folder', 'Where is WoW installed?,Choose folder', 'Add the addon to WoW,Install addon', 'Addon installed,', 'Update the addon,Update addon'], copied: true, keyForm: true, saved: [false, false, true],
         tested: ['The test failed. Warcraft Logs rejected the API key. Paste the client ID and the client secret again.', 'The key works. 3% of this hour’s allowance used.'],
         before: 0, asked: 1, loadAll: 'Load all (2 points)', load: 2, closed: 'taskbar', again: 'shown', sizes: ['1.25,1.25,true', '1.25,1.25,true', '1.25,1.5', 'auto,1,true'], keys: ['Murder Row,Set key', 'Murder Row,Key +15', 'Murder Row +16,nothing to set'] });

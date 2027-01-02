@@ -30,20 +30,19 @@ function showRange(me) {
 const parseCell = (log, note) => (log ? el('td', {}, el('span', { class: 'num', style: `color:${parseColor(log.percent)}` }, String(log.percent)), el('small', {}, note)) : null);
 
 function keysTable(me, state) {
-  const { from, to } = me.range, limited = Boolean(from || to), counts = inRange(me.range);
-  const worth = (r) => (r.timed === false ? r.level - 1 : r.level); // as in bestRun: over time counts one level less
-  const best = (limited ? [...(me.rio?.data?.best ?? []), ...me.history].filter(counts).sort((a, b) => worth(b) - worth(a) || (a.ms ?? Infinity) - (b.ms ?? Infinity)) : me.rio?.data?.best) ?? [];
+  const { from, to } = me.range, limited = Boolean(from || to), counts = inRange(me.range), timed = (r) => r.timed !== false;
+  const best = limited ? [...(me.rio?.data?.best ?? []), ...me.history].filter((r) => timed(r) && counts(r)).sort((a, b) => b.level - a.level || (a.ms ?? Infinity) - (b.ms ?? Infinity)) : (me.rio?.data?.best ?? []).filter(timed);
   const missing = () => el('td', {}, !state.settings.hasKey ? el('span', { class: 'quiet' }, 'logs off') : gap(me.logs ?? me.wcl, 'no logs') ?? el('span', { class: 'quiet' }, '–'));
   return el('table', {},
     el('thead', {}, el('tr', {}, ...['Dungeon', 'Best key', 'Top key parse', 'Best parse', me.healing ? 'HPS' : 'DPS', 'Timed at top'].map((text) => el('th', { scope: 'col' }, text)))),
     el('tbody', {}, ...state.dungeons.map((d) => {
       const run = best.find((r) => same(r.dungeon, d.name)), logs = me.history.filter((r) => same(r.dungeon, d.name) && r.percent != null && counts(r));
-      const [top] = [...logs].sort((a, b) => b.level - a.level || b.percent - a.percent), [high] = [...logs].sort((a, b) => b.percent - a.percent || b.level - a.level);
-      const log = me.logs?.data?.list.find((l) => same(l.dungeon, d.name) && counts(l)) ?? top; // highest key first, but only the first 20
+      const [top] = logs.filter(timed).sort((a, b) => b.level - a.level || b.percent - a.percent), [high] = [...logs].sort((a, b) => b.percent - a.percent || b.level - a.level);
+      const log = me.logs?.data?.list.find((l) => same(l.dungeon, d.name) && timed(l) && counts(l)) ?? top; // highest key first, but only the first 20
       const record = me.record.find((r) => same(r.dungeon, d.name)), limit = run && (run.limit ?? limitOf(d.name, state));
       return el('tr', { ...older(me, d.name), onclick: () => api.select(me.key, d.name) },
         el('th', { scope: 'row' }, el('span', {}, d.icon ? picture(d.icon) : null, el('button', { class: 'link' }, d.name))),
-        el('td', {}, ...(run ? [el('span', { class: `num ${run.timed === false ? 'quiet' : ''}` }, keyText(run, limit)), el('small', {}, run.ms && limit ? timeLeft({ ...run, limit }) : run.timed === false ? 'over time' : '')] : [(limited ? null : gap(me.rio, 'no profile')) ?? el('span', { class: 'quiet' }, limited ? 'none' : 'no run')])),
+        el('td', {}, ...(run ? [el('span', { class: 'num' }, keyText(run, limit)), el('small', {}, run.ms && limit ? timeLeft({ ...run, limit }) : '')] : [(limited ? null : gap(me.rio, 'no profile')) ?? el('span', { class: 'quiet' }, limited ? 'none' : 'no run')])),
         parseCell(top, `at +${top?.level}`) ?? missing(), parseCell(high, `at +${high?.level}`) ?? missing(),
         el('td', {}, el('span', { class: 'num' }, log?.amount == null ? '–' : compact.format(log.amount)), log?.amount == null ? null : el('small', {}, `at +${log.level}`)),
         el('td', {}, record ? el('span', {}, `${record.timed} of ${record.tried}`) : '–', record ? el('small', {}, `${record.spec} +${record.level}`) : null));

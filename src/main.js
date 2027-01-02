@@ -164,13 +164,14 @@ function historyOf(key) {
     return { runs, shown: runs.map(({ id, url, log, ...run }) => run), record: keyRecord(runs) };
   });
 }
-// Their best finished key in each of these dungeons, with its log.
+// Their best timed key in each of these dungeons, with its log. late: finished it, but only over time.
 function keysOf(player, names, history, logs) {
   const best = results.get(player.key)?.rio?.data?.best ?? [];
   return names.map((dungeon) => {
     const there = (r) => sameDungeon(r.dungeon, dungeon), limit = [...results.values()].flatMap((f) => f.rio?.data?.best ?? []).find(there)?.limit ?? null; // the same for everyone
-    const run = bestRun([dungeon === listedDungeon() ? player.gameBest : null, best.find(there), ...history.filter(there)], limit, player.group === 'ME' ? null : withRole(player)); // the game is first to know a key, but not its time
-    return { dungeon, run, log: logOf(run, (logs?.data?.list ?? []).filter(there)) };
+    const runs = [dungeon === listedDungeon() ? player.gameBest : null, best.find(there), ...history.filter(there)].filter(Boolean); // the game is first to know a key, but not its time
+    const run = bestRun(runs, limit, player.group === 'ME' ? null : withRole(player));
+    return { dungeon, run, late: !run && runs.length > 0, log: logOf(run, (logs?.data?.list ?? []).filter(there)) };
   });
 }
 // What changes on screen when the switch shows the other parse.

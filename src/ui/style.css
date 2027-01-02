@@ -303,7 +303,6 @@ button:disabled, button:disabled:hover { color: var(--quiet); background: none; 
 .row.last::before { border-bottom-width: 1px; border-radius: 0 0 6px 6px; }
 .row .together-tag { color: var(--group); }
 .row .relation { color: #7fdc6a; }
-.row small.over { color: var(--bad); }
 
 .reliability small, .numbers .reliability small { display: block; white-space: normal; }
 

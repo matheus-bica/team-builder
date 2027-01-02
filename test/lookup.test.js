@@ -55,14 +55,14 @@ const wcl = (character) => (url, options) => {
 
 test('Warcraft Logs: healer parses, log links, unranked and hidden players', async () => {
   const { lookup, calls } = setup(wcl({
-    e8: { ranks: [{ bracketData: 12, rankPercent: 0, startTime: 4 }] },
-    e7: { ranks: [{ spec: 'BeastMastery', medal: 'none', bracketData: 18, rankPercent: 87.9, startTime: 5, amount: 1500.5, report: { code: 'abc', fightID: 3 } }] },
+    e8: { ranks: [{ bracketData: 12, medal: 'none', rankPercent: 0, startTime: 4 }] },
+    e7: { ranks: [{ spec: 'BeastMastery', medal: 'gold', bracketData: 18, rankPercent: 87.9, startTime: 5, amount: 1500.5, report: { code: 'abc', fightID: 3 } }] },
   }));
   assert.deepEqual(await lookup.parses(player, 'us', 'malganis'), { average: 87, list: [{ dungeon: 'Murder Row', percent: 87 }] });
-  const { list: [log], runs: [logged] } = await lookup.logs(player, 'us', 'malganis');
+  const { list: [log], runs: [logged, late] } = await lookup.logs(player, 'us', 'malganis');
   assert.equal(log.amount, 1500.5, 'the parse brings its hps or dps');
   assert.deepEqual([log.level, log.percent, log.url], [18, 87, 'https://www.warcraftlogs.com/reports/abc#fight=3']);
-  assert.deepEqual([logged.spec, logged.timed], ['Beast Mastery', false]);
+  assert.deepEqual([logged.spec, logged.timed, late.timed], ['Beast Mastery', true, false]);
   const body = JSON.parse(calls[2].options.body);
   assert.match(body.query, /metric: hps/);
   await lookup.parses({ ...player, role: 'TANK' }, 'us', 'malganis');
@@ -73,10 +73,12 @@ test('Warcraft Logs: healer parses, log links, unranked and hidden players', asy
   assert.deepEqual(await setup(wcl({ hidden: true, zoneRankings: null })).lookup.logs(player, 'us'), { hidden: true });
 });
 
-test('the best parse is one in the role they applied for, when there is one', async () => {
-  const ranks = (...list) => ({ ranks: list.map(([spec, rankPercent]) => ({ spec, rankPercent, bracketData: 16 })) });
-  const { lookup } = setup(wcl({ e7: ranks(['Guardian', 95], ['Feral', 60]), e8: ranks(['Guardian', 90]) }));
-  assert.deepEqual((await lookup.parses({ ...player, role: 'DAMAGER' }, 'us', 'malganis')).list.map((d) => d.percent), [60, 90]);
+test('the best parse is one in the role they applied for, when there is one, and runs over time do not count', async () => {
+  const ranks = (...list) => ({ ranks: list.map(([spec, rankPercent, medal]) => ({ spec, rankPercent, medal, bracketData: 16 })) });
+  const dps = { ...player, role: 'DAMAGER' };
+  const { lookup } = setup(wcl({ e7: ranks(['Guardian', 95], ['Feral', 99, 'none'], ['Feral', 60]), e8: ranks(['Guardian', 98, 'none'], ['Guardian', 90]) }));
+  assert.deepEqual((await lookup.parses(dps, 'us', 'malganis')).list.map((d) => d.percent), [60, 90]);
+  assert.equal(await setup(wcl({ e7: ranks(['Feral', 80, 'none']), e8: ranks(['Guardian', 90, 'none']) })).lookup.parses(dps, 'us', 'malganis'), null);
 });
 
 test('Warcraft Logs: a wrong key says so', async () => {
