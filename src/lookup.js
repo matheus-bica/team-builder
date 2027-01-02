@@ -29,8 +29,7 @@ const RUN_LISTS = ['best', 'recent', 'highest_level', 'weekly_highest_level', 'p
 function run(r) {
   return {
     dungeon: r.dungeon, level: r.mythic_level, timed: r.num_keystone_upgrades > 0, upgrades: r.num_keystone_upgrades,
-    ms: r.clear_time_ms, limit: r.par_time_ms, date: r.completed_at, score: r.score, url: r.url,
-    spec: r.spec?.name ?? null, start: Date.parse(r.completed_at) - r.clear_time_ms,
+    ms: r.clear_time_ms, limit: r.par_time_ms, date: r.completed_at, score: r.score, url: r.url, spec: r.spec?.name ?? null,
   };
 }
 
@@ -219,7 +218,7 @@ function createLookup({ fetch, now = Date.now, credentials, saved = [] }) {
   async function parses(player, region, slug, dungeon) {
     const { hidden, dungeons: found } = await perDungeon(player, region, slug, dungeon);
     if (hidden) return { hidden: true };
-    const best = (runs) => Math.max(0, ...runs.map((r) => r.percent ?? 0)), fits = (r) => !r.spec || roleOf(r.spec) === player.role; // in the role they applied for, when there is one
+    const best = (runs) => Math.max(0, ...runs.filter((r) => r.timed !== false).map((r) => r.percent ?? 0)), fits = (r) => !r.spec || roleOf(r.spec) === player.role; // in the role they applied for, when there is one
     const list = found.map((d) => ({ dungeon: d.dungeon, percent: best(d.runs.filter(fits)) || best(d.runs) })).filter((d) => d.percent);
     return list.length ? { average: Math.floor(list.reduce((sum, r) => sum + r.percent, 0) / list.length), list } : null;
   }

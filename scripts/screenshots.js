@@ -15,11 +15,13 @@ if (process.versions.electron) {
   fs.cpSync(path.join(ROOT, 'addon', 'TeamBuilder'), path.join(wow, 'Interface', 'AddOns', 'TeamBuilder'), { recursive: true });
   fs.writeFileSync(path.join(DATA, 'settings.json'), JSON.stringify({ wowDir: wow, wclId: 'x', wclSecret: 'eA==' }));
 
-  // name: score, class, role on Raider.IO, best key, class and role in WoW, spec, the spec they played and the level of their log when those differ
+  // name: score, class, role on Raider.IO, best key, class and role in WoW, spec, the spec they played when it differs
   const PLAYERS = {
     Aldren: [3120, 'Mage', 'DPS', 17, 'DAMAGER', 'Frost'], Elowyn: [3080, 'Druid', 'DPS', 17, 'DAMAGER', 'Balance', 'Guardian'], Corvane: [3050, 'Warrior', 'TANK', 17, 'TANK', 'Protection', 'Fury'],
-    Brisa: [2980, 'Priest', 'HEALING', 16, 'HEALER', 'Holy', 'Holy', 14], Dunmar: [2700, 'Rogue', 'DPS', 14, 'DAMAGER', 'Outlaw'], Fenwick: [2790, 'Hunter', 'DPS', 15, 'DAMAGER', 'Marksmanship'],
+    Brisa: [2980, 'Priest', 'HEALING', 16, 'HEALER', 'Holy'], Dunmar: [2700, 'Rogue', 'DPS', 14, 'DAMAGER', 'Outlaw'], Fenwick: [2790, 'Hunter', 'DPS', 15, 'DAMAGER', 'Marksmanship'],
   };
+  // Who has more than one log: level, parse, medal (none is over time). The first is the run that Raider.IO lists.
+  const LOGS = { Aldren: [[17, 38, 'gold'], [17, 92, 'gold']], Brisa: [[16, 75, 'gold'], [18, 52, 'none']] };
   const DUNGEONS = ['Altar of Fangs', 'Murder Row', 'Voidscar Arena', 'Ruby Life Pools', 'Windrunner Spire', 'Skyreach', 'Pit of Saron', 'Seat of the Triumvirate'];
   const json = (body) => new Response(JSON.stringify(body)), nobody = () => new Response('{}', { status: 404 });
   net.fetch = async (url, options) => {
@@ -36,8 +38,8 @@ if (process.versions.electron) {
     if (!options?.body) return nobody(); // also the pictures and updates on GitHub
     const { query } = JSON.parse(options.body);
     if (query.includes('worldData')) return json({ data: { rateLimitData: { limitPerHour: 1000, pointsSpentThisHour: 30, pointsResetIn: 900 }, worldData: { zones: [{ id: 5, name: 'Mythic+ Season 2', frozen: false, encounters: DUNGEONS.map((name, i) => ({ id: i + 1, name })) }] } } });
-    const [score, , , level, , spec, played = spec, logged = level] = PLAYERS[Object.keys(PLAYERS).find((name) => options.body.toLowerCase().includes(name.toLowerCase()))] ?? PLAYERS.Aldren;
-    const ranks = [{ bracketData: logged, medal: 'gold', rankPercent: 40 + (score - 2700) / 8, amount: score * 600, spec: played, duration: 1_650_000, startTime: Date.parse('2026-12-21T09:32:30Z'), report: { code: 'a', fightID: 1 } }];
+    const name = Object.keys(PLAYERS).find((name) => options.body.toLowerCase().includes(name.toLowerCase())) ?? 'Aldren', [score, , , best, , spec, played = spec] = PLAYERS[name];
+    const ranks = (LOGS[name] ?? [[best, 40 + (score - 2700) / 8, 'gold']]).map(([level, parse, medal], i) => ({ bracketData: level, medal, rankPercent: parse, amount: score * 600, spec: played, duration: medal === 'none' ? 1_950_000 : 1_650_000, startTime: Date.parse(`2026-12-2${i + 1}T09:32:30Z`), report: { code: 'a', fightID: i + 1 } }));
     return json({ data: { characterData: { character: { hidden: false, ...Object.fromEntries([...query.matchAll(/\be(\d+):/g)].map(([, id]) => [`e${id}`, { ranks }])) } } } });
   };
   Object.assign(safeStorage, { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(s), decryptString: (b) => b.toString() });

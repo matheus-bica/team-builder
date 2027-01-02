@@ -96,9 +96,9 @@ function runLine(player) {
 }
 
 // What to say while a site has no answer. Returns null when there is data to show.
-function gap(part, none) {
+function gap(part, ...none) {
   if (part?.status === 'ok') return null;
-  if (part?.status === 'none') return el('span', { class: 'quiet' }, none);
+  if (part?.status === 'none') return el('span', { class: 'quiet' }, ...none);
   if (part?.status === 'hidden') return el('span', { class: 'flag', title: 'This player hides their logs on Warcraft Logs, so nobody can check their parses.' }, 'logs hidden');
   if (part?.status === 'error') return el('span', { class: 'quiet', title: part.message }, 'no answer');
   if (part?.status === 'off') return el('span', { class: 'quiet', title: 'Raid logs are turned off for now, to save Warcraft Logs points. The order uses boss kills.' }, 'raid logs off');
@@ -174,6 +174,7 @@ function row(player, state) {
   const score = scoreOf(player);
   const facts = [specOf(player), player.ilvl || ''];
   const { log } = player.rank, race = rio?.data?.race, reason = REASONS[player.status], rounded = (n) => Math.round(n);
+  const late = state.dungeon && player.keys?.find((k) => same(k.dungeon, state.dungeon))?.late;
   let here = bestHere ? null : gap(rio, 'no profile'); // the game may know it without Raider.IO
   if (!here && state.raid) here = raidProgress(player, state);
   else if (!here) {
@@ -181,12 +182,12 @@ function row(player, state) {
     here = run
       ? el('span', {}, played(swap, keyText(run), { kind: !state.target || !state.dungeon ? '' : run.level >= state.target ? 'good' : run.level < state.target - 1 ? 'bad' : '', title: [state.target && state.dungeon ? compare(run.level, state.target) : '', run.ms ? `${clock(run.ms)} of ${clock(run.limit)}` : ''].filter(Boolean).join(', ') || null }),
         swap ? asRole(swap) : null,
-        el('small', {}, !state.dungeon ? 'best key' : !state.target ? (run.timed ? 'timed here' : 'over time here') : `${run.timed || run.ms ? '' : 'over, '}${compare(run.level, state.target)}`), run.ms && state.dungeon ? el('small', { class: run.timed ? '' : 'over' }, timeLeft(run)) : null)
-      : el('span', { class: 'quiet' }, 'none here');
+        el('small', {}, !state.dungeon ? 'best key' : !state.target ? 'timed here' : compare(run.level, state.target)), run.ms && state.dungeon ? el('small', {}, timeLeft(run)) : null)
+      : late ? el('span', { class: 'quiet' }, 'none', el('small', {}, 'in time')) : el('span', { class: 'quiet' }, 'none here');
   }
   // Always the parse of the key next to it, also when that key has no log.
   const site = state.raid ? player.raid : state.dungeon && bestHere ? player.logs ?? wcl : wcl, healer = player.role === 'HEALER', { counts } = player.rank;
-  let parse = state.settings.hasKey ? gap(site, state.dungeon ? 'no logs here' : 'no logs') : el('span', { class: 'quiet', title: 'Add a Warcraft Logs key in Settings' }, 'logs off');
+  let parse = state.settings.hasKey ? gap(site, ...(late ? ['no log', el('small', {}, 'in time')] : [state.dungeon ? 'no logs here' : 'no logs'])) : el('span', { class: 'quiet', title: 'Add a Warcraft Logs key in Settings' }, 'logs off');
   if (!parse && state.dungeon && bestHere) {
     const swap = otherRole(log, player), easy = state.target - bestHere.level > 2, order = counts ? `The order counts ${counts === log ? 'it' : `their ${counts.percent} at +${counts.level}`} as ${rounded(player.rank.parse)}, because of the key level.` : 'Nothing counts in the order.';
     parse = log?.percent == null ? el('span', { class: 'quiet', title: `${log ? 'Not ranked yet' : 'No log'} of their best key here. ${order}` }, log ? 'no parse' : 'no log', el('small', {}, `at +${bestHere.level}`))

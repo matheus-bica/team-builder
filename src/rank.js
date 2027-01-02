@@ -22,18 +22,18 @@ function killPoints({ progress, raid }) {
   return Math.max(killed / 2, points.reduce((a, b) => a + b, 0) / (points.length || 1)); // Raider.IO also knows kills nobody logged
 }
 
-// Returns key -> { total, score, level, parse, main, previous, log, counts }. log is the one of their best key, which the row shows. counts is the one the order uses:
-// the same, or without one in the role they applied for, the log in that role closest to your key.
+// Returns key -> { total, score, level, parse, main, previous, log, counts }. log is the highest timed parse at their top timed level, which the row shows. counts is the one the order uses:
+// the same, or without one in the role they applied for, the timed log in that role closest to your key.
 function rank(players, { here, target, raid, weights = raid ? RAID_DEFAULTS : DEFAULTS }) {
   const runsOf = (p) => p.history.filter((r) => !here || sameDungeon(r.dungeon, here));
-  const reached = (p) => Math.max(0, ...runsOf(p).map((r) => (r.timed === false ? r.level - 1 : r.level)));
+  const reached = (p) => Math.max(0, ...runsOf(p).filter((r) => r.timed !== false).map((r) => r.level));
   const behind = (of) => { const top = Math.max(0, ...players.map(of)); return (p) => (of(p) ? limit(100 - (top - of(p)) / 10) : 0); }; // 100 points behind the best costs 10
   const byScore = behind(scoreOf), byMain = behind(mainOf), byPrevious = behind(previousOf);
   const sum = Object.values(weights).reduce((a, b) => a + b, 0) || 1;
   const goal = target ?? Math.max(0, ...players.map(reached));
   const ranks = new Map(players.map((p) => {
     const site = raid ? p.raid : p.wcl;
-    const fits = (l) => l?.percent != null && (!p.role || !l.spec || roleOf(l.spec) === p.role); // a parse compares players of one spec, so a tank's says nothing about a DPS
+    const fits = (l) => l?.percent != null && l.timed !== false && (!p.role || !l.spec || roleOf(l.spec) === p.role); // timed, and in the role they applied for: a tank's parse says nothing about a DPS
     let log = null, counts = null, parse = waiting(site) || site.status === 'error' ? 50 : 0; // no answer yet is not the player's fault, no logs is
     if (site?.status === 'ok') parse = site.data.average;
     if (!raid && here && p.logs?.status === 'ok') {

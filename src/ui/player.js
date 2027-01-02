@@ -66,7 +66,7 @@ function dungeonTable(player, dungeons, state) {
   const key = (run, name, swap) => played(swap, keyText(run, run.limit ?? limitOf(name, state)), { kind: run.timed === false ? 'quiet' : '' });
   const lines = ({ name, icon }) => {
     const logs = (player.logs?.data?.list ?? []).filter((l) => same(l.dungeon, name)), history = player.history.filter((r) => same(r.dungeon, name));
-    const { run: best, log } = player.keys.find((k) => same(k.dungeon, name)) ?? {}, swap = otherRole(best, player), logSwap = otherRole(log, player), open = isOpen(player, name);
+    const { run: best, late, log } = player.keys.find((k) => same(k.dungeon, name)) ?? {}, swap = otherRole(best, player), logSwap = otherRole(log, player), open = isOpen(player, name);
     const missing = notAsked(player, name, state);
     const toggle = () => { unfolded.set(`${player.key} ${name}`, !open); keepFocus(() => showPlayer(lastState)); };
     const runs = [...logs, ...history.filter((r) => r.percent === undefined).map((r) => ({ ...r, date: r.start }))].sort((a, b) => b.level - a.level || b.date - a.date);
@@ -74,7 +74,7 @@ function dungeonTable(player, dungeons, state) {
       el('tr', { class: `dungeon ${name === state.dungeon ? 'here' : ''}`, 'data-at': name, onclick: toggle },
         el('th', { scope: 'row' }, el('button', { 'aria-expanded': String(open) }, el('i', {}), icon ? picture(icon) : null, name)),
         ...(best ? [cell(key(best, name, swap), best.spec && swap ? asRole(swap, best.spec) : best.spec), cell(score(best.score ?? log?.score)), cell(time(best.ms), best.ms ? timeLeft(best) : null)]
-          : [cell(gap(rio, 'no profile') ?? el('span', { class: 'quiet' }, 'no run')), cell(null), cell(null)]),
+          : [cell(gap(rio, 'no profile') ?? el('span', { class: 'quiet' }, late ? 'none in time' : 'no run')), cell(null), cell(null)]),
         log ? cell(withParse(log, player), logSwap ? asRole(logSwap, `at +${log.level} ${logSwap.text}`) : `at +${log.level} ${log.spec ?? ''}`) : cell(noLogs(player, name, state), best && !missing && player.logs?.status === 'ok' ? `at +${best.level}` : null),
         cell(el('span', { class: 'num' }, history.length ? String(history.length) : '–'))),
       ...(!open ? [] : !runs.length ? [el('tr', { class: 'run' }, el('td', { colspan: 6, class: 'quiet' }, 'No known runs in this dungeon this season.'))] : [
